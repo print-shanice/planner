@@ -32,7 +32,11 @@ test('choose a dated departure, save it, and reopen its local times', async ({ p
   await expect(form).toBeHidden()
   const line = page.getByRole('region', { name: 'friday 19 february' }).locator('[data-line]').filter({ hasText: 'XX 456' })
   await expect(line).toContainText('18:30')
-  await expect(line).toContainText('–00:10')
+  // it lands the next day: no "–00:10" here, an arrive line on the day it gets in instead
+  await expect(line).not.toContainText('00:10')
+  const lands = page.getByRole('region', { name: 'saturday 20 february' }).locator('[data-line]').filter({ hasText: 'XX 456' })
+  await expect(lands).toContainText('00:10')
+  await expect(lands).toContainText('arrive')
   await line.locator('.itin-main').click()
   await page.getByRole('dialog').getByRole('button', { name: 'edit', exact: true }).click()
   await expect(page.getByLabel('depart', { exact: true })).toHaveValue('2027-02-19')
