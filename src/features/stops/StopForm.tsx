@@ -21,14 +21,14 @@ import { useCanEdit } from '../../lib/offline'
 import { flightError, flightNumber, toDraft, useFlightLookup, type Flight } from '../../lib/flight'
 import { readTime } from '../../lib/time'
 import { MODES, modeIcon, modeWord } from '../../lib/lineKind'
-import { dayLabel } from '../../lib/dates'
+import { addDays, dayLabel } from '../../lib/dates'
 import { useSettle } from '../itinerary/useSettle'
 
 type Props = { stop: Stop; trip: Trip | undefined; isNew: boolean; onDone: (added?: { id: string; day: string | null }) => void }
 
 type Draft = {
   title: string; place: Place | null; day: string; time: string; end_date: string; end_time: string
-  mode: Mode | null; origin: Place | null; destination: Place | null; status: StopStatus; ref: string; url: string; notes: string
+  mode: Mode | null; origin: Place | null; destination: Place | null; status: StopStatus; ref: string; seat: string; url: string; notes: string
   category: string
   // a looked-up flight; dropped on save once the number no longer matches it
   flight: Flight | null
@@ -38,7 +38,7 @@ function seed(s: Stop): Draft {
   return {
     title: s.title ?? '', place: s.place, day: s.day ?? '', time: s.time ?? '', end_date: s.end_date ?? '', end_time: s.end_time ?? '',
     mode: s.mode, origin: s.origin, destination: s.destination, status: s.status ?? 'idea',
-    ref: s.ref ?? '', url: s.url ?? '', notes: s.notes ?? '', category: s.category ?? '',
+    ref: s.ref ?? '', seat: s.seat ?? '', url: s.url ?? '', notes: s.notes ?? '', category: s.category ?? '',
     flight: s.flight ?? null,
   }
 }
@@ -60,7 +60,11 @@ function toRow(d: Draft, kind: Stop['kind']): Partial<Stop> {
   if (kind === 'stay') return { ...base, place: bare(d.place), end_date: d.end_date || null, end_time }
   if (kind === 'journey') {
     const flight = d.mode === 'flight' && d.flight && flightNumber(d.title) === flightNumber(d.flight.number) && d.day === d.flight.dep.scheduled.slice(0, 10) ? d.flight : null
-    return { ...base, mode: d.mode, origin: bare(d.origin), destination: bare(d.destination), end_date: d.end_date || null, end_time, flight }
+    // getting in at an earlier hour than it left, with no arrival day: it arrives the next day
+    const time = base.time
+    const overnight = !d.end_date && !!d.day && !!time && !!end_time && end_time < time
+    const end_date = overnight ? addDays(d.day, 1) : d.end_date || null
+    return { ...base, mode: d.mode, origin: bare(d.origin), destination: bare(d.destination), seat: (d.seat ?? '').trim(), end_date, end_time, flight }
   }
   return { ...base, end_time }
 }
@@ -80,6 +84,7 @@ function problemOf(d: Draft, kind: Stop['kind']): string | null {
   if (time === undefined) return `add a valid ${kind === 'journey' ? 'depart time' : kind === 'stay' ? 'check-in time' : 'start time'}, like 14:30`
   if (end === undefined) return `add a valid ${kind === 'journey' ? 'arrive time' : kind === 'stay' ? 'check-out time' : 'end time'}, like 14:30`
   if (kind === 'stay' && d.day && d.end_date && d.end_date < d.day) return 'check-out is before check-in'
+  if (kind === 'journey' && d.day && d.end_date && (d.end_date < d.day || (d.end_date === d.day && time && end && end < time))) return 'arrive is before depart'
   if ((kind === 'place' || kind === 'note') && end && (!time || end <= time)) return 'end time must be after start time'
   return null
 }
@@ -291,11 +296,12 @@ export function StopForm({ stop, trip, isNew, onDone }: Props) {
         </div>
         {when([['depart', d.mode === 'flight' ? null : 'day', 'time'], ['arrive', 'end_date', 'end_time']])}
         {status}
-        {booked && d.mode !== 'flight' && <label className="field"><span className="label">carrier / number</span><input value={d.title} onChange={(e) => set({ title: e.target.value })} /></label>}
+        {d.mode !== 'flight' && <label className="field"><span className="label">carrier / number</span><input value={d.title} onChange={(e) => set({ title: e.target.value })} /></label>}
+        <label className="field"><span className="label">seat</span><input value={d.seat ?? ''} autoCapitalize="characters" autoComplete="off" onChange={(e) => set({ seat: e.target.value })} /></label>
         {ref}
-        <div className="folds">
-          <Fold label="booking, cost & notes" open={!!cost.amount.trim() || cost.paid || !!d.url.trim() || !!d.notes.trim()} reveal={costReveal}>{money}{link}{notes}</Fold>
-        </div>
+        {link}
+        {money}
+        {notes}
       </>)}
       {kind === 'note' && (<>
         <input className="title-input" aria-label="title" placeholder="title" value={d.title} onChange={(e) => set({ title: e.target.value })} autoFocus={isNew} />

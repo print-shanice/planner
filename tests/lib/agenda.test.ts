@@ -87,3 +87,20 @@ it("a side trip's own bed hides the parent's staying at", () => {
   expect(staying('2027-02-08')).toEqual(['hostel'])
   expect(staying('2027-03-01')).toEqual(['room'])
 })
+
+describe('an overnight journey', () => {
+  const t = trip({ id: 't0' })
+  const night = stop({ id: 'n', kind: 'journey', mode: 'train', day: '2027-02-07', time: '22:00', end_date: '2027-02-08', end_time: '07:30' })
+  const lunch = stop({ id: 'l', day: '2027-02-08', time: '12:00' })
+  const coffee = stop({ id: 'c', day: '2027-02-08', time: '06:00' })
+
+  it('has an arrive line on the day it gets in, at its arrival time', () => {
+    const e = agendaForDay(t, [t], [night, lunch, coffee], '2027-02-08')
+    expect(e.map((x) => [x.kind, x.stop!.id])).toEqual([['stop', 'c'], ['arrive', 'n'], ['stop', 'l']])
+  })
+
+  it('is a plain line on the day it leaves', () => {
+    const e = agendaForDay(t, [t], [night], '2027-02-07')
+    expect(e.map((x) => x.kind)).toEqual(['stop'])
+  })
+})

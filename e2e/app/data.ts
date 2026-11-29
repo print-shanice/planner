@@ -15,7 +15,7 @@ const trips = [
   T({ id: 'cph', name: 'copenhagen', start_date: '2025-09-12', end_date: '2025-09-15', color: 1, base: pl('copenhagen', 'copenhagen', 'DK', 55.68, 12.57) }),
   T({ id: 'jp', name: 'japan 2024', start_date: '2024-10-02', end_date: '2024-10-12', color: 2, currency: 'JPY', base: pl('tokyo', 'tokyo', 'JP', 35.68, 139.69) }),
 ]
-const S = (o: any) => ({ id: id('s'), kind: 'place', title: '', day: null, position: 0, time: null, end_date: null, end_time: null, place: null, mode: null, origin: null, destination: null, status: 'idea', saved: false, url: '', ref: '', notes: '', category: null, ...o })
+const S = (o: any) => ({ id: id('s'), kind: 'place', title: '', day: null, position: 0, time: null, end_date: null, end_time: null, place: null, mode: null, origin: null, destination: null, status: 'idea', saved: false, url: '', ref: '', seat: '', notes: '', category: null, ...o })
 const ein = pl('eindhoven centraal', 'eindhoven', 'NL', 51.443, 5.479)
 const stops = [
   S({ trip_id: 'eu', kind: 'journey', title: 'flight to amsterdam', mode: 'flight', day: '2027-01-28', time: '07:10', end_date: '2027-01-28', end_time: '14:35', origin: pl('dublin airport', 'dublin', 'IE', 53.42, -6.27), destination: pl('schiphol', 'amsterdam', 'NL', 52.31, 4.76), status: 'booked', ref: 'KL934' }),

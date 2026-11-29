@@ -429,8 +429,8 @@ function Day({ day, trip, today, editing, canEdit, q, hidden, current, onOpen, o
               onKeyDown={isMove ? (ev) => key(ev, s) : undefined}>
               {here && e.kind === 'stop' && here.before === s.id && <div className="drop-rule" aria-hidden="true" />}
               <ItinLine editing={editing} entry={e} seq={seq} any={timed && e.kind === 'stop'} q={q} info={infoOf(s)}
-                current={current === s.id && e.kind !== 'staying' && e.kind !== 'checkout'} day={day.date} onOpen={onOpen} onLight={onLight} />
-              <DirectionsLine stop={s} leg={incoming} answer={incoming ? walk(incoming.a, incoming.b) : null} />
+                current={current === s.id && e.kind !== 'staying' && e.kind !== 'checkout' && e.kind !== 'arrive'} day={day.date} onOpen={onOpen} onLight={onLight} />
+              {e.kind !== 'arrive' && <DirectionsLine stop={s} leg={incoming} answer={incoming ? walk(incoming.a, incoming.b) : null} />}
             </div>
           )
         })}

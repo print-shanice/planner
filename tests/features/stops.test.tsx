@@ -398,13 +398,12 @@ it('offline, a booking\'s costs are read-only and nothing offers to add one', as
   expect(within(d).queryByRole('button', { name: /paid by kai/ })).toBeNull()
 })
 
-it('a new journey shows its essentials and keeps the rest under "more", with save always there', async () => {
+it('a new journey is laid out like a stay: everything on the page, nothing folded, with save always there', async () => {
   show(<Opener kind="journey" />)
   await userEvent.click(screen.getByRole('button', { name: 'open' }))
   const d = screen.getByRole('dialog', { name: 'new journey' })
-  for (const l of ['from', 'to', 'depart', 'depart time', 'arrive', 'arrive time']) expect(within(d).getByLabelText(l)).toBeInTheDocument()
-  const folds = [...d.querySelectorAll('.fold-toggle')].map((x) => [x.textContent, x.getAttribute('aria-expanded')])
-  expect(folds).toEqual([['booking, cost & notes', 'false']])
+  for (const l of ['from', 'to', 'depart', 'depart time', 'arrive', 'arrive time', 'carrier / number', 'seat', 'link', 'notes']) expect(within(d).getByLabelText(l)).toBeInTheDocument()
+  expect(d.querySelectorAll('.fold-toggle')).toHaveLength(0)
   expect(within(d).getByRole('button', { name: 'save' }).closest('.sheet-foot')).not.toBeNull()
 })
 
@@ -422,14 +421,12 @@ it("a place's status is the card's words: [idea] [to book] [booked], no switches
   expect(d.getByLabelText('booking ref')).toBeInTheDocument()
 })
 
-it('once a journey is booked it asks for its carrier and ref', async () => {
+it('once a journey is booked it asks for its ref, like a stay', async () => {
   show(<Opener kind="journey" />)
   await userEvent.click(screen.getByRole('button', { name: 'open' }))
   const d = screen.getByRole('dialog')
   expect(within(d).queryByLabelText('booking ref')).toBeNull()
-  expect(within(d).queryByLabelText('carrier / number')).toBeNull()
   await userEvent.click(within(d).getByRole('button', { name: 'booked' }))
-  expect(within(d).getByLabelText('carrier / number')).toBeInTheDocument()
   expect(within(d).getByLabelText('booking ref')).toBeInTheDocument()
 })
 
@@ -1188,4 +1185,17 @@ describe("a flight's card", () => {
     const d = await openFlight(null, 'train')
     expect(within(d).queryByRole('link', { name: 'flight status' })).toBeNull()
   })
+})
+
+it("a train keeps its seat, and getting in before it left means the next day", async () => {
+  db.stops = [stop({ id: 'tr', trip_id: 'lap', kind: 'journey', mode: 'train', title: 'nightjet', day: '2027-02-08', time: '22:00', origin: place({ name: 'Wien' }), destination: place({ name: 'Venezia' }) })]
+  show(<Opener id="tr" />)
+  await userEvent.click(screen.getByRole('button', { name: 'open' }))
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'edit' }))
+  const d = screen.getByRole('dialog')
+  await userEvent.type(within(d).getByLabelText('seat'), 'car 7 12a')
+  await userEvent.type(within(d).getByLabelText('arrive time'), '0730')
+  await userEvent.click(within(d).getByRole('button', { name: 'save' }))
+  const row = db.save.mock.calls.find(([t]) => t === 'stops')![1]
+  expect(row).toMatchObject({ id: 'tr', seat: 'car 7 12a', end_time: '07:30', end_date: '2027-02-09' })
 })

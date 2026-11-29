@@ -35,7 +35,7 @@ export function Seq({ n }: { n: number }) {
   return <span className="seq num" aria-hidden="true">{String(n).padStart(2, '0')}</span>
 }
 
-const STAY: Record<string, string> = { checkin: 'check in', staying: 'staying at', checkout: 'check out' }
+const STAY: Record<string, string> = { checkin: 'check in', staying: 'staying at', checkout: 'check out', arrive: 'arrive' }
 
 // a booking ref keeps its own letters (the rest of the planner is lowercase): it's read out at a desk
 function Sub({ text, refCode, q }: { text: string; refCode: string; q: string }) {
@@ -52,16 +52,18 @@ export function Marked({ text, q }: { text: string; q: string }) {
 function timeOf(e: DayEntry, any: boolean): { from: string; till?: string } {
   const s = e.stop!
   if (e.kind === 'staying') return { from: '' }
-  if (e.kind === 'checkout') return { from: s.end_time ?? '' }
+  if (e.kind === 'checkout' || e.kind === 'arrive') return { from: s.end_time ?? '' }
   if (!s.time) return { from: any ? 'any' : '' }
-  // a journey's arrival is its end time, shown like any other (shanice, 13 nov), not as "lands" under its name
-  return s.end_time && s.kind !== 'stay' ? { from: s.time, till: s.end_time } : { from: s.time }
+  // a journey's arrival is its end time, shown like any other (shanice, 13 nov), not as "lands" under its name;
+  // one that gets in on a later day has its own "arrive" line there instead
+  const later = s.kind === 'journey' && !!s.end_date && !!s.day && s.end_date > s.day
+  return s.end_time && s.kind !== 'stay' && !later ? { from: s.time, till: s.end_time } : { from: s.time }
 }
 
 function subOf(s: Stop): string {
   if (s.kind !== 'journey') return stopSub(s)
   const routed = !!s.origin?.name && !!s.destination?.name
-  return [routed ? s.title : '', s.ref].filter(Boolean).join(' · ')
+  return [routed ? s.title : '', s.ref, s.seat ? `seat ${s.seat}` : ''].filter(Boolean).join(' · ')
 }
 
 // the line of the notes a search found, when nothing else on the line shows why it matched
@@ -150,8 +152,10 @@ function StaticLine({ entry, any, q, current, day, onOpen, onLight, info = NO_IN
   // on a phone a line swipes away (with undo); something booked or holding tickets or a cost goes from its card
   const swipe = useSwipeAway(() => removeLater(s.id, stopTitle(s).toLowerCase()), removable && !wide && !careful(s, info))
   const stay = entry.kind !== 'stop'
-  const title = stay ? `${STAY[entry.kind]} · ${s.title}` : stopTitle(s)
-  const sub = stay ? '' : subOf(s)
+  const arrive = entry.kind === 'arrive'
+  // an arrival reads by where it gets in ("arrive · paris nord"), with the train under it
+  const title = arrive ? `${STAY.arrive} · ${s.destination?.name || stopTitle(s)}` : stay ? `${STAY[entry.kind]} · ${s.title}` : stopTitle(s)
+  const sub = arrive ? (s.destination?.name ? s.title : '') : stay ? '' : subOf(s)
   const shows = entry.kind === 'stop' || entry.kind === 'checkin'
   // a search shows the line of the notes it found, unless that line is already under the name
   const found = snippet(s, q)
@@ -179,7 +183,7 @@ function StaticLine({ entry, any, q, current, day, onOpen, onLight, info = NO_IN
           {removable && wide && <RemoveLine stop={s} info={info} />}
         </span>
       </div>
-      {entry.kind !== 'staying' && entry.kind !== 'checkout' && <SaveFailed table="stops" id={s.id} />}
+      {entry.kind !== 'staying' && entry.kind !== 'checkout' && !arrive && <SaveFailed table="stops" id={s.id} />}
     </>
   )
 }

@@ -34,6 +34,12 @@ export function dayLegs(entries: DayEntry[]): Leg[] {
       if (hasPoint(out)) prev = { e, out }
       continue
     }
+    // getting in off an overnight train: the day goes on from where it arrived, with no walk to it
+    if (e.kind === 'arrive') {
+      const out = placeOut(e.stop)
+      if (hasPoint(out)) prev = { e, out }
+      continue
+    }
     const here = placeIn(e.stop)
     if (hasPoint(here) && prev && !tooClose(prev.out, here)) {
       legs.push({ from: prev.e.stop!, fromKind: prev.e.kind, to: e.stop, a: prev.out, b: here, evening: false })

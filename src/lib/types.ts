@@ -55,6 +55,8 @@ export type Stop = {
   saved: boolean
   url: string
   ref: string
+  // getting around: where you sit ("car 7 · 12a"), empty for anything else
+  seat: string
   notes: string
   category: string | null
   // a flight's looked-up details, null for anything else

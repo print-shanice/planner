@@ -21,15 +21,19 @@ export function agendaForDay(trip: Trip, trips: Trip[], stops: Stop[], day: stri
     else if (stop.kind === 'stay' && stop.day < day && stop.end_date && stop.end_date >= day) {
       entries.push({ kind: stop.end_date === day ? 'checkout' : 'staying', stop })
     }
+    // an overnight train or flight is on the day it gets in too, at its arrival time
+    else if (stop.kind === 'journey' && stop.end_date === day && stop.day < day) entries.push({ kind: 'arrive', stop })
   }
   // the stays you're already in come first; then the day's own lines (check-ins too) in the order of a doc
-  const inline = (e: DayEntry) => e.kind === 'stop' || e.kind === 'checkin'
+  const inline = (e: DayEntry) => e.kind === 'stop' || e.kind === 'checkin' || e.kind === 'arrive'
   const context = entries.filter((e) => !inline(e)).sort((a, b) => agendaOrder(a.stop!, b.stop!))
   // a check-in without a time isn't a line anyone placed (stays aren't moved by hand): it ends the day
   const lateBed = (e: DayEntry) => e.kind === 'checkin' && !e.stop!.time
   const lines = entries.filter((e) => inline(e) && !lateBed(e))
   const at = new Map(lines.map((e) => [e.stop!.id, e]))
-  return [...context, ...dayOrder(lines.map((e) => e.stop!)).map((s) => at.get(s.id)!), ...entries.filter(lateBed)]
+  // an arrival sits at the time it gets in; without one it starts the day
+  const timing = (e: DayEntry) => (e.kind === 'arrive' ? { ...e.stop!, time: e.stop!.end_time, position: -1 } : e.stop!)
+  return [...context, ...dayOrder(lines.map(timing)).map((s) => at.get(s.id)!), ...entries.filter(lateBed)]
 }
 
 export function samePlace(a: Place | null, b: Place | null): boolean {

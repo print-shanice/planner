@@ -202,6 +202,9 @@ export function StopView({ stop, onEdit, onClose }: Props) {
             </span>
           </Row>
         )}
+        {stop.kind === 'journey' && (
+          <Row label="seat"><TextField label="seat" value={stop.seat ?? ''} disabled={!canEdit} mono onSave={(seat) => put({ seat })} /></Row>
+        )}
         {safeUrl(stop.url) && <Row label="link"><a className="card-link" href={safeUrl(stop.url)!} target="_blank" rel="noopener noreferrer">{hostOf(stop.url)}</a></Row>}
         {(linked.length > 0 || canEdit) && (
           <Row label="cost">

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Stop } from '../../lib/types'
 import { readTime } from '../../lib/time'
-import { dayLabel, nightsWord } from '../../lib/dates'
+import { addDays, dayLabel, nightsWord } from '../../lib/dates'
 import { canCheck, endBits } from '../../lib/flight'
 import { journeyLength } from '../../lib/span'
 
@@ -47,6 +47,11 @@ function Between({ text }: { text: string | null }) {
   return <div className="card-between" aria-hidden={!text}>{text && <span className="mono">{text}</span>}<span className="card-rule" /></div>
 }
 
+// getting in at an earlier hour than it left, with no arrival day yet, is the next day
+function arrivalDay(s: Stop, end: string | null): Partial<Stop> {
+  return !s.end_date && s.day && s.time && end && end < s.time ? { end_date: addDays(s.day, 1) } : {}
+}
+
 // the top of a card: when it starts and ends, big, so it reads at a glance
 export function CardTimes({ stop: s, canEdit, put }: { stop: Stop; canEdit: boolean; put: Put }) {
   const off = !canEdit
@@ -70,7 +75,7 @@ export function CardTimes({ stop: s, canEdit, put }: { stop: Stop; canEdit: bool
         </End>
         <Between text={journeyLength(s)} />
         <End label={`${lands}${code(f?.arr.iata)}`} end>
-          <TimeField label={lands} value={s.end_time} disabled={off} onSave={(end_time) => put({ end_time })} />
+          <TimeField label={lands} value={s.end_time} disabled={off} onSave={(end_time) => put({ end_time, ...arrivalDay(s, end_time) })} />
           {s.end_date && s.end_date !== s.day && <span className="card-day">{dayLabel(s.end_date)}</span>}
           {to && <span className="card-place">{to}</span>}
           {arrBits.length > 0 && <span className="card-bits mono">{arrBits.map((b) => <span key={b}>{b}</span>)}</span>}

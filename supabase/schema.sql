@@ -64,6 +64,9 @@ create table if not exists public.stops (
 -- a flight's looked-up details: airports, times, terminal, gate (written by the flight function)
 alter table public.stops add column if not exists flight jsonb;
 
+-- a train's, bus's or flight's seat ("car 7 · 12a")
+alter table public.stops add column if not exists seat text not null default '';
+
 create table if not exists public.costs (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references public.trips(id) on delete cascade,

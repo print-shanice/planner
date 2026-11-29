@@ -41,7 +41,8 @@ export function stayDays(s: Stop): string[] {
   return range(s.day, s.end_date)
 }
 
-export type DayEntry = { kind: 'stop' | 'checkin' | 'staying' | 'checkout' | 'sidetrip'; stop?: Stop; trip?: Trip }
+// 'arrive': an overnight train or flight getting in, on the day it lands
+export type DayEntry = { kind: 'stop' | 'checkin' | 'staying' | 'checkout' | 'arrive' | 'sidetrip'; stop?: Stop; trip?: Trip }
 
 function stopDays(s: Stop): string[] {
   return s.kind === 'stay' ? stayDays(s) : s.day ? [s.day] : []
