@@ -149,3 +149,18 @@ it('signed out, the membership functions can\'t be called; signed in they still 
   expect((await d.q('select public.is_member() as m')).rows[0].m).toBe(true)
   await d.q('select public.claim_member()')
 })
+
+it('the seat migration upgrades existing journeys without losing them and can run twice', async () => {
+  await d.admin()
+  await d.q('alter table public.stops drop column seat')
+  const trip = (await d.q("insert into trips(name) values ('weekend') returning id")).rows[0].id
+  const stop = (await d.q(`insert into stops(trip_id, kind, mode, title) values ('${trip}', 'journey', 'train', 'intercity') returning id`)).rows[0].id
+  await expect(d.q(`update stops set seat = 'car 7 12a' where id = '${stop}'`)).rejects.toThrow(/seat/)
+  const migration = readFileSync('supabase/migrations/20261129_stop_seat.sql', 'utf8')
+  await d.db.exec(migration)
+  await d.db.exec(migration)
+  expect((await d.q(`select title, seat from stops where id = '${stop}'`)).rows).toEqual([{ title: 'intercity', seat: '' }])
+  await d.as('shanice@x.com')
+  await d.q(`update stops set seat = 'car 7 12a' where id = '${stop}'`)
+  expect((await d.q(`select seat from stops where id = '${stop}'`)).rows).toEqual([{ seat: 'car 7 12a' }])
+})
