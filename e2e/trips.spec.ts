@@ -63,11 +63,25 @@ test.describe('trips', () => {
     await page.getByRole('button', { name: 'add', exact: true }).click()
     await page.getByRole('dialog', { name: 'add' }).getByRole('button', { name: 'stay', exact: true }).click()
     const form = page.getByRole('dialog', { name: 'new stay' })
-    await form.getByRole('textbox', { name: 'name' }).fill('a second hotel')
+    await form.getByRole('textbox', { name: 'name' }).fill('a second hotel with a very long booking name and confirmationreferencewithoutspaces1234567890')
     await form.getByRole('textbox', { name: 'check-in', exact: true }).fill('2027-02-20')
     await form.getByRole('textbox', { name: 'check-out', exact: true }).fill('2027-02-22')
     await form.getByRole('button', { name: 'save' }).click()
+    await expect(form).toBeHidden()
     await expect(page.getByText('dates clash')).toBeVisible()
+    const notice = page.locator('.clash-row').first()
+    await expect.poll(() => notice.evaluate((el) => {
+      const text = el.querySelector('.notice-text')!.getBoundingClientRect()
+      const button = el.querySelector('button')!.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(el.querySelector('.notice-text')!)
+      const bounds = el.getBoundingClientRect()
+      return [...range.getClientRects()].every((r) =>
+        r.left >= bounds.left && r.right <= bounds.right &&
+        (r.right <= button.left || r.left >= button.right || r.bottom <= button.top || r.top >= button.bottom)) &&
+        text.bottom <= bounds.bottom && button.right <= bounds.right
+    })).toBe(true)
+    await notice.screenshot({ path: `/private/tmp/planner-clash-${phone(page) ? 'phone' : 'laptop'}.png` })
   })
 })
 

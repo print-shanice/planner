@@ -78,6 +78,9 @@
 .ticket { display: grid; gap: 12px; }
 .ticket img { width: 100%; height: auto; background: var(--ground); }
 .ticket iframe { width: 100%; height: 70dvh; border: 1px solid var(--line); background: var(--ground); }
+.clash-row { flex-wrap: wrap; gap: 4px 12px; margin-block: 8px; }
+.clash-row .notice-text { flex: 1 1 240px; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.clash-row > .btn { flex: none; }
 .clash-row strong { font-weight: 600; }
 .clash-row .notice-text span { font-weight: 500; }
 .reviews { display: grid; gap: 0; }
