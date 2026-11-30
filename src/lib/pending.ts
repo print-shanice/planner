@@ -69,6 +69,29 @@ export function forgetFailure(table: TableName, id: string): void {
 
 export const failureOf = (table: TableName, id: string): Failed | undefined => state[table]?.failed[id]
 
+// Only fresh server rows can confirm that a failed request actually reached it.
+// Missing rows stay pending: an offline insert may still need sending.
+export function reconcileFailures(table: TableName, rows: unknown[]): void {
+  const pending = state[table]
+  if (!pending || !Object.keys(pending.failed).length) return
+  const byId = new Map(rows.map((row) => {
+    const r = row as Record<string, unknown>
+    return [r.id, r] as const
+  }))
+  update(table, (p) => {
+    const failed = { ...p.failed }
+    for (const f of Object.values(failed)) {
+      const row = byId.get(f.id)
+      if (!row) continue
+      const fields = Object.fromEntries(Object.entries(f.fields).filter(([key, value]) =>
+        JSON.stringify(row[key]) !== JSON.stringify(value)))
+      if (Object.keys(fields).length) failed[f.id] = { ...f, fields, isNew: false }
+      else delete failed[f.id]
+    }
+    return { ...p, failed }
+  })
+}
+
 export function hide(table: TableName, id: string): void {
   update(table, (p) => (p.hidden.includes(id) ? p : { ...p, hidden: [...p.hidden, id] }))
 }

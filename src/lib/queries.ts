@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from './supabase'
 import { fetchRates } from './rates'
 import { newId } from './id'
-import { failSave, failureOf, forgetFailure, overlay, savedFields, usePending } from './pending'
+import { failSave, failureOf, forgetFailure, overlay, reconcileFailures, savedFields, usePending } from './pending'
 import type { Rates } from './money'
 import type { Cost, DayOff, FileRow, Link, Member, Review, PackingItem, Stop, TableName, Trip } from './types'
 
@@ -24,6 +24,7 @@ export const TABLES = Object.keys(keys) as TableName[]
 async function loadAll<T>(table: TableName): Promise<T[]> {
   const { data, error, status } = await supabase.from(table).select('*')
   if (error) throw Object.assign(new Error(error.message), { code: error.code, status })
+  reconcileFailures(table, data ?? [])
   return (data ?? []) as T[]
 }
 

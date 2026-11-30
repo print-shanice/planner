@@ -147,3 +147,27 @@ it('a delete that fails puts the row back where it was, even if the refresh fail
   await act(async () => { await result.current.mutateAsync('s2').catch(() => {}) })
   expect(qc.getQueryData(keys.stops)).toEqual([{ id: 's1' }, { id: 's2' }, { id: 's3' }])
 })
+
+it('a server refresh clears a persisted failure whose fields were actually saved', async () => {
+  failSave('stops', 's1', { title: 'museum' }, true)
+  sb.supabase.from.mockImplementationOnce(() => ({ select: () => Promise.resolve({ data: [{ id: 's1', title: 'museum' }], error: null }) }) as never)
+  const qc = new QueryClient()
+  const { result } = renderHook(() => ({ stops: useStops(), failed: useFailure('stops', 's1') }), { wrapper: wrap(qc) })
+  await waitFor(() => expect(result.current.stops.isSuccess).toBe(true))
+  expect(result.current.failed).toBeUndefined()
+  expect(localStorage.getItem('planner-unsaved')).toBeNull()
+})
+
+it('a refresh keeps unsaved fields but retries an existing server row as an update', async () => {
+  failSave('stops', 's1', { title: 'museum', notes: 'bring tickets' }, true)
+  sb.supabase.from.mockImplementationOnce(() => ({ select: () => Promise.resolve({ data: [{ id: 's1', title: 'museum', notes: '' }], error: null }) }) as never)
+  const qc = new QueryClient()
+  const { result } = renderHook(() => ({ stops: useStops(), save: useSave('stops') }), { wrapper: wrap(qc) })
+  await waitFor(() => expect(result.current.stops.isSuccess).toBe(true))
+  expect(failureOf('stops', 's1')).toEqual({ id: 's1', fields: { notes: 'bring tickets' }, isNew: false })
+  expect(result.current.stops.data?.[0]).toMatchObject({ notes: 'bring tickets' })
+  sb.update.mockClear()
+  await act(async () => { await result.current.save.mutateAsync({ id: 's1', ...failureOf('stops', 's1')!.fields }) })
+  expect(sb.update).toHaveBeenCalledWith({ notes: 'bring tickets' })
+  expect(failureOf('stops', 's1')).toBeUndefined()
+})
