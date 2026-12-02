@@ -11,6 +11,8 @@ import { MarkLine, MarkPrompt } from './MarkLine'
 const spans = (ts: Trip[]) => ts.map(tripSpan).filter((x): x is Span => !!x)
 
 // the month at a glance: each day wears its innermost trip's colour, so a side trip takes over its days from its parent.
+// it stops one level down: a side trip's own side trips wear the side trip's colour (shanice, 2 dec 2026: messy otherwise),
+// though tapping one of their days still opens them.
 // opens on this month while a trip is on, else the month the soonest one starts. a day with a trip opens that day in it
 const none = () => [] as string[]
 
@@ -28,6 +30,7 @@ export function Calendar({ trips, flagsOf = none, today, holiday, aside, daysOff
   const all = useMemo(() => spans(trips), [trips])
   const depth = (s: Span) => (s.trip ? ancestors(s.trip.id, trips).length : 0)
   const navigate = useNavigate()
+  const shown = useMemo(() => all.filter((s) => depth(s) <= 1), [all, trips])
   const owner = (d: string) => innermostDay(d, all, depth)?.trip
   // every stretch of a trip's colour on the month starts with that trip's flag
   const flag = (s: Span) => (s.trip ? flagsOf(s.trip)[0] ?? null : null)
@@ -46,7 +49,7 @@ export function Calendar({ trips, flagsOf = none, today, holiday, aside, daysOff
     <div className="home-month">
       <div className="home-cal">
         <MonthCalendar month={m} onPrev={() => setMonth(shiftMonth(m, -1))} onNext={() => setMonth(shiftMonth(m, 1))}
-          today={today} ribbon={(d) => innermostDay(d, all, depth)} flag={flag} holiday={holiday} off={off} busy={struck} picked={marking ? picked : null}
+          today={today} ribbon={(d) => innermostDay(d, shown, depth)} flag={flag} holiday={holiday} off={off} busy={struck} picked={marking ? picked : null}
           tools={<button type="button" className="cal-mark" aria-pressed={marking} disabled={!canEdit && !marking}
             onClick={() => (marking ? stopMarking() : setMarking(true))}>add a holiday</button>}
           canPick={(d) => marking || !!owner(d)}

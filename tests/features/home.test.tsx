@@ -649,6 +649,42 @@ describe('trips, the view home opens on', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('/trip/lap?day=2027-02-08')
   })
 
+  it('a side trip\'s own side trip wears the side trip\'s colour on the month, but its day still opens it', async () => {
+    db.trips = [...europe(), trip({ id: 'sau', parent_id: 'lap', name: 'sauna', start_date: '2027-02-08', end_date: '2027-02-09', color: 4 })] as Trip[]
+    asMonth()
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'next month' }))
+    const cal = screen.getByTestId('calendar')
+    const day = (d: string) => cal.querySelector(`[data-day="${d}"]`) as HTMLElement
+    expect(day('2027-02-08').style.getPropertyValue('--c')).toBe('var(--g1)')
+    expect(day('2027-02-09').style.getPropertyValue('--c')).toBe('var(--g1)')
+    expect(day('2027-02-09')).toHaveAttribute('data-ribbon', 'on')
+    await userEvent.click(within(cal).getByRole('button', { name: /^mon 8 feb/ }))
+    expect(screen.getByTestId('loc')).toHaveTextContent('/trip/sau?day=2027-02-08')
+  })
+
+  it('beside the month, a side trip\'s own side trips are named on its row, not listed on their own', async () => {
+    db.trips = [...europe(), trip({ id: 'sau', parent_id: 'lap', name: 'sauna', start_date: '2027-02-08', end_date: '2027-02-09', color: 4 })] as Trip[]
+    asMonth()
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'next month' }))
+    expect(screen.getByRole('tab', { name: 'on in february · 2' })).toBeInTheDocument()
+    const rows = within(screen.getByRole('tabpanel', { name: /on in february/ })).getAllByRole('link')
+    expect(rows.map((r) => r.querySelector('.side-row-name')!.textContent)).toEqual(['europe exchange 2027', 'lapland'])
+    expect(rows[1].querySelector('.side-row-of')).toHaveTextContent('side trip of europe exchange 2027 · + sauna')
+  })
+
+  it('more than two of them are counted', async () => {
+    const kid = (id: string, d: string) => trip({ id, parent_id: 'lap', name: id, start_date: d, end_date: d, color: 4 })
+    db.trips = [...europe(), kid('a', '2027-02-07'), kid('b', '2027-02-08'), kid('c', '2027-02-09')] as Trip[]
+    asMonth()
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'next month' }))
+    const rows = within(screen.getByRole('tabpanel', { name: /on in february/ })).getAllByRole('link')
+    expect(rows).toHaveLength(2)
+    expect(rows[1].querySelector('.side-row-of')).toHaveTextContent('side trip of europe exchange 2027 · + 3 side trips')
+  })
+
   it('while a trip is on, the calendar opens on this month and rings today', () => {
     vi.setSystemTime(new Date('2027-02-09T10:00:00'))
     db.trips = [trip({ id: 'fin', name: 'finland', start_date: '2027-02-07', end_date: '2027-02-11' })]
@@ -1159,6 +1195,17 @@ describe("days you can't travel", () => {
     const berlin = rows.find((r) => r.textContent?.includes('berlin'))!
     expect(berlin.querySelector('.clash-words')).toHaveTextContent("can't travel mon 14 jun · exams")
     expect(rows.filter((r) => r.querySelector('.clash-words'))).toHaveLength(1)
+  })
+
+  it('a clash on a side trip\'s own side trip shows on the side trip\'s row beside the month', () => {
+    db.trips = [...june(), trip({ id: 'ham', parent_id: 'be', name: 'hamburg', start_date: '2027-06-14', end_date: '2027-06-14', color: 4 })] as Trip[]
+    db.daysOff = [exams]
+    asMonth()
+    show()
+    const rows = within(screen.getByRole('tabpanel', { name: /on in june/ })).getAllByRole('link')
+    expect(rows.some((r) => r.textContent?.includes('hamburg') && !r.textContent?.includes('berlin'))).toBe(false)
+    const berlin = rows.find((r) => r.textContent?.includes('berlin'))!
+    expect(berlin.querySelector('.clash-words')).toHaveTextContent("can't travel mon 14 jun · exams")
   })
 
   it('the trips list says it on the side trip', () => {

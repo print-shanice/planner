@@ -5,6 +5,7 @@ import { clashOf, clashWords } from '../../lib/daysOff'
 import { TripMark } from '../../components/TripMark'
 import { byStart, countdown, fmtDay, fmtRange, nightsWord } from '../../lib/dates'
 import { count } from '../../lib/words'
+import { sideTripWords } from '../../lib/calendar'
 import { tint } from '../../components/MonthCalendar'
 import { clockIn, hereCode, placeCode, useNow, zoneOf } from '../../lib/localTime'
 
@@ -102,7 +103,7 @@ function Family({ trip: t, trips, sides, kidsOf, today, i, flagsOf = none, hrefO
                     <span className="side-when num">{fmtRange(c.start_date, c.end_date) || 'no dates yet'}</span>
                     <TripMark codes={flagsOf(c)} />
                     {theirs && <span className="side-clash clash-words">{theirs}</span>}
-                    {grand.length > 0 && <span className="side-grand">+ {grand.length > 2 ? `${grand.length} side trips` : grand.map((g) => g.name).join(', ')}</span>}
+                    {grand.length > 0 && <span className="side-grand">{sideTripWords(grand)}</span>}
                   </Link>
                 </li>
               )

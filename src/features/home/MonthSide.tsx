@@ -8,12 +8,16 @@ import { TripMark } from '../../components/TripMark'
 import { CountryFlag } from '../../components/CountryFlag'
 import { Pill } from '../../components/Pill'
 import { Sheet } from '../../components/Sheet'
-import { busyIn, clashOf, clashWords, holidaysIn, offBetween } from '../../lib/daysOff'
+import { busyIn, clashOf, clashWords, holidaysIn, offBetween, type Clash } from '../../lib/daysOff'
+import { ancestors, descendants } from '../../lib/countries'
+import { sideTripWords } from '../../lib/calendar'
 import { DayOffForm } from './DayOffForm'
 
 // beside the month on home: what's on in it and what's still to do in it (two tabs: bookings to make and to-dos), then its holidays:
 // your own and the public ones, each with the amber rule its days wear, in one list by date. days you can't travel
 // (exams) have a list of their own above it, and a trip away that lands on them says so in amber on its row.
+// like the month, the list stops one level down: a side trip's own side trips are named on its row ("+ sauna"),
+// and a clash on one of them shows there too.
 // both tabs share one space sized to the taller, so switching never moves the holidays below
 type Props = {
   month: string
@@ -36,7 +40,9 @@ export function MonthSide({ month, trips, stops, flagsOf, holidays, daysOff = []
   const from = `${month}-01`
   const to = lastDay(month)
   const name = fmtDay(from, { month: 'long' })
-  const on = trips.filter((t) => t.start_date && (t.end_date ?? t.start_date) >= from && t.start_date <= to).sort(byStart)
+  const inMonth = (t: Trip) => !!t.start_date && (t.end_date ?? t.start_date) >= from && t.start_date <= to
+  const on = trips.filter((t) => inMonth(t) && ancestors(t.id, trips).length <= 1).sort(byStart)
+  const kidsOn = (t: Trip) => (t.parent_id ? trips.filter((k) => k.parent_id === t.id && inMonth(k)).sort(byStart) : [])
   const parentOf = (t: Trip) => trips.find((p) => p.id === t.parent_id)
   const todo = stops.filter((s) => s.status === 'to_book' && s.day && s.day >= from && s.day <= to)
     .sort((a, b) => a.day!.localeCompare(b.day!) || (a.time ?? '99').localeCompare(b.time ?? '99'))
@@ -44,6 +50,10 @@ export function MonthSide({ month, trips, stops, flagsOf, holidays, daysOff = []
   const tripOf = (s: Stop) => trips.find((t) => t.id === s.trip_id)
   const [editing, setEditing] = useState<DayOff | null>(null)
   const busy = busyIn(daysOff)
+  // a side trip's row speaks for the side trips it hides: the first clash on it or below it
+  const clashIn = (t: Trip) => (t.parent_id ? descendants(t.id, trips) : [t.id]).map((id) => trips.find((x) => x.id === id)!)
+    .map((x) => clashOf(x, trips, busy)).filter((c): c is Clash => !!c)
+    .sort((a, b) => a.from.localeCompare(b.from))[0] ?? null
   const struck = offBetween(busy, from, to)
   type Row = { key: string; date: string; off?: DayOff; pub?: Holiday & { trip: Trip } }
   const hols: Row[] = [
@@ -67,7 +77,8 @@ export function MonthSide({ month, trips, stops, flagsOf, holidays, daysOff = []
           {on.map((t) => {
             const all = t.start_date! <= from && (t.end_date ?? t.start_date!) >= to
             const parent = parentOf(t)
-            const clash = clashOf(t, trips, busy)
+            const clash = clashIn(t)
+            const kids = sideTripWords(kidsOn(t))
             return (
               <Link key={t.id} to={`/trip/${t.id}`} className="side-row" style={tint(t.color)}>
                 <span className="swatch-sq" aria-hidden="true" />
@@ -76,7 +87,7 @@ export function MonthSide({ month, trips, stops, flagsOf, holidays, daysOff = []
                   <TripMark codes={flagsOf(t)} max={1} />
                 </span>
                 <span className="side-row-when num">{all ? `all ${name}` : fmtRange(t.start_date, t.end_date)}</span>
-                {parent && <span className="side-row-of">side trip of {parent.name}</span>}
+                {parent && <span className="side-row-of">side trip of {parent.name}{kids && ` · ${kids}`}</span>}
                 {clash && <span className="side-row-of clash-words">{clashWords(clash)}</span>}
               </Link>
             )

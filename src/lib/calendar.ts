@@ -29,6 +29,12 @@ export function openingMonth(trips: Trip[], today: string): string | null {
   return next ? next.start_date!.slice(0, 7) : null
 }
 
+// a side trip's own side trips, named on it: "+ montserrat", "+ a, b", "+ 3 side trips"
+export function sideTripWords(kids: Trip[]): string {
+  if (!kids.length) return ''
+  return `+ ${kids.length > 2 ? `${kids.length} side trips` : kids.map((k) => k.name).join(', ')}`
+}
+
 // a stretch of days drawn on the calendar: a trip, or the city you sleep in
 export type Span = { id: string; name: string; start: string; end: string; color: number | null; trip?: Trip }
 
