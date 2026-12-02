@@ -44,7 +44,9 @@ h3.mono-label { margin: 22px 0 6px; }
 .split-handle:focus-visible { outline: none; }
 body:has(.split-handle.dragging) { cursor: col-resize; user-select: none; }
 body:has(.split-handle.dragging) .trip-map { pointer-events: none; }
-.trip-wide .trip-main { width: 100%; height: 100dvh; overflow: auto; border-right: 1px solid var(--line); }
+/* the plan scrolls inside itself, so it is also what anything positioned inside it is placed against: otherwise hidden
+   screen-reader words (the weather's "usually") hang off .trip below the scroller and let the page scroll on into nothing */
+.trip-wide .trip-main { position: relative; width: 100%; height: 100dvh; overflow: auto; border-right: 1px solid var(--line); }
 .trip-wide .trip-map { position: relative; height: 100dvh; border-left: 0; }
 .section-tabs { margin: 10px 16px 0; gap: 24px; }
 .section-tabs button { font-size: 14px; color: var(--ink-3); }

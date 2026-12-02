@@ -85,6 +85,14 @@ test.describe('trips', () => {
   })
 })
 
+test('on a laptop the plan scrolls inside itself and the page never scrolls on past it into nothing', async ({ page }) => {
+  test.skip(phone(page), 'phones scroll the page itself')
+  await open(page, '/trip/par')
+  await expect(page.locator('.doc-temp').first()).toBeVisible()
+  const over = await page.evaluate(() => document.scrollingElement!.scrollHeight - innerHeight)
+  expect(over).toBe(0)
+})
+
 test.describe('moving between things', () => {
   test('plans have no other-trips footer on either a trip or a side trip', async ({ page }) => {
     await open(page, '/trip/eu')
