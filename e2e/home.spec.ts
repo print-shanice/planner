@@ -29,14 +29,33 @@ test.describe('home', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'paris' })).toBeVisible()
   })
 
-  test('a trip card opens the trip, and back comes home', async ({ page }) => {
+  test('a side trip card opens the side trip, and back comes home, not to its parent', async ({ page }) => {
     await open(page)
     await page.getByRole('link', { name: /paris 19 – 23 feb/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'paris' })).toBeVisible()
-    await page.getByRole('link', { name: 'back to euro summer' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'euro summer' })).toBeVisible()
     await page.getByRole('link', { name: 'back to all trips' }).click()
     await expect(page.getByRole('heading', { level: 2, name: 'upcoming trips' })).toBeVisible()
+  })
+
+  test('a day opened from the month goes back to that month, through section switches', async ({ page }) => {
+    await open(page)
+    await page.getByRole('button', { name: 'month', exact: true }).click()
+    await page.getByRole('button', { name: 'next month' }).click()
+    await page.getByRole('button', { name: 'sat 20 feb' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'paris' })).toBeVisible()
+    await page.getByRole('navigation', { name: 'trip sections' }).getByRole('button', { name: 'money' }).click()
+    await expect(page.getByRole('region', { name: 'money' })).toBeVisible()
+    await page.getByRole('link', { name: 'back to february 2027' }).click()
+    await expect(page.getByRole('group', { name: 'february 2027' })).toBeVisible()
+  })
+
+  test('a side trip opened from its parent\'s plan goes back to the parent', async ({ page }) => {
+    await open(page, '/trip/eu?day=2027-02-19')
+    await page.getByRole('link', { name: /^paris/ }).first().click()
+    await expect(page.getByRole('heading', { level: 1, name: 'paris' })).toBeVisible()
+    await page.getByRole('link', { name: 'back to euro summer' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'euro summer' })).toBeVisible()
+    await expect(page).toHaveURL(/day=2027-02-19/)
   })
 
   test('the inbox lists links without a trip, and files them under a trip', async ({ page }) => {

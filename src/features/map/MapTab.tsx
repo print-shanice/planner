@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { chosenDay, dayEntries, ownerOn, validDay } from '../../lib/agenda'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { Place, Trip } from '../../lib/types'
@@ -29,6 +29,7 @@ import { stopTitle } from '../plan/stopText'
 import { PlaceCard } from './PlaceCard'
 import { PlacesSheet, type PlaceItem } from './PlacesSheet'
 import { useReadingDay } from '../trip/readingDay'
+import { useOpenTrip } from '../trip/trail'
 import { useHighlight } from '../trip/highlight'
 import { Icon } from '../../components/Icon'
 import { Tooltip } from '../../components/Tooltip'
@@ -108,7 +109,7 @@ export const MapTab = memo(function MapTab({ trip, phone = false, ideas = false 
   const filter: Filter = phone
     ? (params.get('map') === 'saved' ? 'saved' : validDay(selected) ? selected : 'all')
     : ideas ? 'saved' : whole || !planDay ? 'all' : planDay
-  const setFilter = (value: Filter) => setParams(p => { const n = new URLSearchParams(p); n.delete('map'); if (value === 'saved') n.set('map', 'saved'); else if (value === 'all') n.delete('day'); else n.set('day', value); return n })
+  const setFilter = (value: Filter) => setParams(p => { const n = new URLSearchParams(p); n.delete('map'); if (value === 'saved') n.set('map', 'saved'); else if (value === 'all') n.delete('day'); else n.set('day', value); return n }, { replace: true })
   const [card, setCard] = useState<Card | null>(null)
   const [listOpen, setListOpen] = useState(false)
   const lit = useHighlight()
@@ -126,7 +127,7 @@ export const MapTab = memo(function MapTab({ trip, phone = false, ideas = false 
     setParams((p) => { const n = new URLSearchParams(p); n.delete('pin'); return n }, { replace: true })
   }, [pin, stops, setParams])
 
-  const navigate = useNavigate()
+  const open = useOpenTrip()
   // the whole trip with side trips is an overview: home and one pin per side trip
   const overviewNow = useMemo(() => filter === 'all' && sides ? overviewFeatures(trip, trips, stops) : null, [trip, trips, stops, filter, sides])
   // the same object while its content is the same, so a realtime change elsewhere doesn't rebuild the html pins
@@ -136,7 +137,7 @@ export const MapTab = memo(function MapTab({ trip, phone = false, ideas = false 
   const listed = useShownPlaces()
   const only = ideas ? listed : null
   const data = useMemo(() => overview ? { ...EMPTY, lines: overview.lines } : mapFeatures(trip, trips, stops, filter, only), [overview, trip, trips, stops, filter, only])
-  const openTrip = (id: string) => navigate(phone ? `/trip/${id}?tab=map` : `/trip/${id}`)
+  const openTrip = (id: string) => open(phone ? `/trip/${id}?tab=map` : `/trip/${id}`)
   const days = useMemo(() => busyDays(trip, trips, stops), [trip, trips, stops])
   const stop = card?.stopId ? stops.find((s) => s.id === card.stopId) : undefined
   const isDay = filter !== 'all' && filter !== 'saved'

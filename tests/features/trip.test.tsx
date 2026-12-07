@@ -357,12 +357,13 @@ it('a place added to a trip without dates has no day', async () => {
   expect(row).toEqual(expect.objectContaining({ kind: 'place', day: null }))
 })
 
-it('on a phone the map fills the screen: no header, a back chip and the + float over it', () => {
+it('on a phone the map fills the screen: no header, the header\'s back and the + float over it', () => {
   show('/trip/summer?tab=map&day=2027-06-28')
   expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
   const float = within(document.querySelector('.map-float') as HTMLElement)
-  expect(float.getByRole('link', { name: 'back to the long summer' })).toHaveAttribute('href', '/trip/summer?day=2027-06-28')
-  expect(float.getByRole('link', { name: 'back to the long summer' })).toHaveTextContent('the long summer')
+  // the same back as the header's: it leaves the trip (the sections are right there for the plan)
+  expect(float.getByRole('link', { name: 'back to europe exchange 2027' })).toHaveAttribute('href', '/trip/eu2027')
+  expect(float.getByRole('link', { name: 'back to europe exchange 2027' })).toHaveTextContent('europe exchange 2027')
   expect(float.getByRole('button', { name: 'add' })).toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'trip sections' })).toBeInTheDocument()
 })
@@ -409,10 +410,9 @@ it('on a parent trip, adding to a side trip\'s day goes to that side trip', asyn
   expect(db.save).toHaveBeenLastCalledWith(expect.objectContaining({ trip_id: 'summer', day: '2027-06-28' }))
 })
 
-it('a map pin in the link survives section switches and the phone back link', async () => {
+it('a map pin in the link survives section switches', async () => {
   db.stops = [stop({ id: 'selected', trip_id: 'summer', day: '2027-06-28', title: 'Museum' })]
   show('/trip/summer?tab=map&day=2027-06-28&pin=selected')
-  expect(screen.getByRole('link', { name: 'back to the long summer' })).toHaveAttribute('href', '/trip/summer?day=2027-06-28&pin=selected')
   await userEvent.click(sections().getByRole('button', { name: 'money' }))
   await userEvent.click(sections().getByRole('button', { name: 'map' }))
   expect(loc().searchParams.get('pin')).toBe('selected')

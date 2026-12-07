@@ -13,6 +13,7 @@ import { Sheet } from '../../components/Sheet'
 import { OfflineBadge } from '../../components/OfflineBadge'
 import { TripForm } from '../home/TripForm'
 import { TripTree } from './TripTree'
+import type { Back } from './trail'
 import { CountryFlag } from '../../components/CountryFlag'
 import { memberName } from '../../components/Avatar'
 import { useAuth } from '../../lib/auth'
@@ -60,27 +61,24 @@ export function routeOrder(codes: string[], trip: Trip, trips: Trip[], stops: St
   return home && codes.includes(home) ? [home, ...rest] : rest
 }
 
-export function TripHeader({ trip, add, onEdit }: { trip: Trip; add?: ReactNode; onEdit: () => void }) {
+export function TripHeader({ trip, back, add, onEdit }: { trip: Trip; back: Back; add?: ReactNode; onEdit: () => void }) {
   const trips = useTrips().data ?? []
   const stops = useStops().data ?? []
   const canEdit = useCanEdit()
   const [tree, setTree] = useState(false)
   const [adding, setAdding] = useState(false)
   const path = ancestors(trip.id, trips)
-  const parent = path.at(-1)
   // the title switches between trips of one family: the top trip and every side trip under it
   const family = descendants(path[0]?.id ?? trip.id, trips).length > 1
   const flagsOf = useTripFlags(trips, stops)
   const when = [fmtRange(trip.start_date, trip.end_date), nightsWord(trip.start_date, trip.end_date)].filter(Boolean).join(' · ')
-  const up = parent
-  const upName = up ? up.name : 'all trips'
 
   return (
     <header className="trip-header">
       <OfflineBadge />
       <div className="trip-top">
-        <Link to={up ? `/trip/${up.id}` : '/'} className="back-link" aria-label={`back to ${upName}`}>
-          <Icon name="back" /><span>{upName}</span>{up && <CountryFlag code={flagsOf(up)[0]} />}
+        <Link to={back.to} onClick={back.onClick} className="back-link" aria-label={`back to ${back.label}`}>
+          <Icon name="back" /><span>{back.label}</span>{back.flag && <CountryFlag code={back.flag} />}
         </Link>
         <button type="button" className="text-link trip-edit" aria-label="edit trip" disabled={!canEdit} onClick={onEdit}>edit</button>
       </div>

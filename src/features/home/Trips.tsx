@@ -1,5 +1,5 @@
+import { TripLink } from '../trip/trail'
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router-dom'
 import type { DayOff, Trip } from '../../lib/types'
 import { clashOf, clashWords } from '../../lib/daysOff'
 import { TripMark } from '../../components/TripMark'
@@ -78,7 +78,7 @@ function Family({ trip: t, trips, sides, kidsOf, today, i, flagsOf = none, hrefO
   const own = clash(t)
   return (
     <li className="family" data-testid="trip-family" style={{ ...tint(t.color), '--i': Math.min(i, 12) } as CSSProperties}>
-      <Link to={hrefOf?.(t) ?? `/trip/${t.id}`} className="trip-item family-head" data-testid="trip-item" data-depth={0}>
+      <TripLink to={hrefOf?.(t) ?? `/trip/${t.id}`} className="trip-item family-head" data-testid="trip-item" data-depth={0}>
         <span className="swatch-sq" aria-hidden="true" />
         <span className="trip-item-name">{t.name}</span>
         {/* read out as "euro summer 28 jan – 13 jul", then its country; drawn with the country right after the name */}
@@ -86,7 +86,7 @@ function Family({ trip: t, trips, sides, kidsOf, today, i, flagsOf = none, hrefO
         <TripMark codes={flagsOf(t)} max={1} />
         {meta && <span className="fam-meta num">{meta}</span>}
         {own && <span className="fam-clash clash-words">{own}</span>}
-      </Link>
+      </TripLink>
       {sides.length > 0 && (
         <div className="family-band">
           <p className="band-label">side trips of {t.name}</p>
@@ -96,7 +96,7 @@ function Family({ trip: t, trips, sides, kidsOf, today, i, flagsOf = none, hrefO
               const theirs = clash(c)
               return (
                 <li key={c.id}>
-                  <Link to={`/trip/${c.id}`} className="side-item" data-testid="side-item" style={tint(c.color)}>
+                  <TripLink to={`/trip/${c.id}`} className="side-item" data-testid="side-item" style={tint(c.color)}>
                     <span className="swatch-sq" aria-hidden="true" />
                     <span className="side-name">{c.name}</span>
                     {/* read out as "paris 19 – 23 feb", then its country; drawn with the country beside the name */}
@@ -104,7 +104,7 @@ function Family({ trip: t, trips, sides, kidsOf, today, i, flagsOf = none, hrefO
                     <TripMark codes={flagsOf(c)} />
                     {theirs && <span className="side-clash clash-words">{theirs}</span>}
                     {grand.length > 0 && <span className="side-grand">{sideTripWords(grand)}</span>}
-                  </Link>
+                  </TripLink>
                 </li>
               )
             })}

@@ -29,7 +29,7 @@ export function StopSheetProvider({ children }: { children: ReactNode }) {
     if (added.day) setParams((p) => {
       if (!['calendar', 'plan', null].includes(p.get('tab'))) return p
       const n = new URLSearchParams(p); n.set('day', added.day!); return n
-    })
+    }, { replace: true })
     flash(added.id)
   }
 

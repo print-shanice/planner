@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { TripLink } from '../trip/trail'
 import type { DayOff, Stop, Trip } from '../../lib/types'
 import type { Holiday } from '../../lib/holidays'
 import { addDays, byStart, dayLabel, fmtDay, fmtRange } from '../../lib/dates'
@@ -36,7 +37,13 @@ const lastDay = (month: string) => {
 const away = (hidden: boolean) => (hidden ? ({ inert: '' } as object) : {})
 
 export function MonthSide({ month, trips, stops, flagsOf, holidays, daysOff = [] }: Props) {
-  const [tab, setTab] = useState<'on' | 'todo'>('on')
+  // which tab is in the address, so coming back from a trip finds it open
+  const [params, setParams] = useSearchParams()
+  const [tab, setShown] = useState<'on' | 'todo'>(() => (params.get('side') === 'todo' ? 'todo' : 'on'))
+  const setTab = (next: 'on' | 'todo') => {
+    setShown(next)
+    setParams((p) => { const n = new URLSearchParams(p); if (next === 'todo') n.set('side', 'todo'); else n.delete('side'); return n }, { replace: true })
+  }
   const from = `${month}-01`
   const to = lastDay(month)
   const name = fmtDay(from, { month: 'long' })
@@ -80,7 +87,7 @@ export function MonthSide({ month, trips, stops, flagsOf, holidays, daysOff = []
             const clash = clashIn(t)
             const kids = sideTripWords(kidsOn(t))
             return (
-              <Link key={t.id} to={`/trip/${t.id}`} className="side-row" style={tint(t.color)}>
+              <TripLink key={t.id} to={`/trip/${t.id}`} className="side-row" style={tint(t.color)}>
                 <span className="swatch-sq" aria-hidden="true" />
                 <span className="side-row-title">
                   <span className="side-row-name">{t.name}</span>
@@ -89,20 +96,20 @@ export function MonthSide({ month, trips, stops, flagsOf, holidays, daysOff = []
                 <span className="side-row-when num">{all ? `all ${name}` : fmtRange(t.start_date, t.end_date)}</span>
                 {parent && <span className="side-row-of">side trip of {parent.name}{kids && ` · ${kids}`}</span>}
                 {clash && <span className="side-row-of clash-words">{clashWords(clash)}</span>}
-              </Link>
+              </TripLink>
             )
           })}
         </div>
         <div role="tabpanel" id="pane-todo" aria-labelledby="tab-todo" className="month-pane" data-shown={tab === 'todo' || undefined} {...away(tab !== 'todo')}>
           {todo.length === 0 && <p className="pane-empty">nothing to do in {name}</p>}
           {todo.map((s) => (
-            <Link key={s.id} to={`/trip/${s.trip_id}?day=${s.day}&open=${s.id}`} className="side-row" style={tint(tripOf(s)?.color)}>
+            <TripLink key={s.id} to={`/trip/${s.trip_id}?day=${s.day}&open=${s.id}`} className="side-row" style={tint(tripOf(s)?.color)}>
               <span className="swatch-sq" aria-hidden="true" />
               <span className="side-row-name sans">{s.title || s.place?.name || 'untitled'}</span>
               <span className="side-row-when num">{fmtDay(s.day!, { day: 'numeric', month: 'short' })}</span>
               <Pill status="to_book" kind={s.kind} />
               {tripOf(s) && <span className="side-row-of">{tripOf(s)!.name}</span>}
-            </Link>
+            </TripLink>
           ))}
           {later > 0 && <p className="pane-later">+ {later} more to do after {name}</p>}
         </div>

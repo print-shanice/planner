@@ -1,5 +1,6 @@
 import { lazy, Suspense, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
+import { leftAt, TrailFrom, useOpenTrip } from '../trip/trail'
 import { useDaysOff, useLinks, useReviews, useStops, useTrips } from '../../lib/queries'
 import { countryName, countryStatus, globePins, homeLists, homeTotals, tripsInCountry } from '../../lib/countries'
 import { addDays, byStart, countdown, fmtDay, todayISO } from '../../lib/dates'
@@ -67,7 +68,15 @@ export function HomePage() {
   const reviews = useReviews().data ?? []
   const load = loadState(tq, sq)
   const canEdit = useCanEdit()
-  const navigate = useNavigate()
+  // a trip opened from here goes back to this view (the month says its own name)
+  const from = { label: view === 'trips' ? 'all trips' : view }
+  const open = useOpenTrip(from)
+  // and lands as far down as it was
+  const navType = useNavigationType()
+  useLayoutEffect(() => {
+    const y = navType === 'POP' ? leftAt() : null
+    if (y) requestAnimationFrame(() => window.scrollTo(0, y))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const today = todayISO()
   const [adding, setAdding] = useState(false)
   const [country, setCountry] = useState<string | null>(null)
@@ -129,7 +138,7 @@ export function HomePage() {
 
   function pickCountry(code: string) {
     const list = tripsInCountry(code, trips, stops)
-    if (list.length === 1) navigate(`/trip/${list[0].id}`)
+    if (list.length === 1) open(`/trip/${list[0].id}`)
     else if (list.length > 1) setCountry(code)
   }
 
@@ -150,6 +159,7 @@ export function HomePage() {
         <HomeStamp trips={trips} today={today} flagsOf={flagsOf} />
       </header>
 
+      <TrailFrom value={from}>
       <div key={view} className={`home-body ${shown.from}`.trim()}>
         {view === 'trips' && (
           <div className="home-trips">
@@ -226,6 +236,7 @@ export function HomePage() {
           )} />
         )}
       </div>
+      </TrailFrom>
 
       <Sheet open={menu} title="add" onClose={() => setMenu(false)}>
         <ul className="add-options">
@@ -240,7 +251,7 @@ export function HomePage() {
         <TripForm onDone={() => setAdding(false)} />
       </Sheet>
       <Sheet open={!!country} title={country ? countryName(country) : ''} onClose={() => setCountry(null)}>
-        <div className="rows">{choices.map((t) => <TripRow key={t.id} trip={t} />)}</div>
+        <TrailFrom value={from}><div className="rows">{choices.map((t) => <TripRow key={t.id} trip={t} />)}</div></TrailFrom>
       </Sheet>
     </main>
   )

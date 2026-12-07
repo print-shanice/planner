@@ -29,7 +29,8 @@ test.describe('trips', () => {
     await open(page)
     await page.getByRole('link', { name: /^amsterdam weekend 14 – 16 may/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'amsterdam weekend' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'back to euro summer' })).toBeVisible()
+    // opened from home, so back goes home
+    await expect(page.getByRole('link', { name: 'back to all trips' })).toBeVisible()
   })
 
   test('the avatars open the trip to edit: name, dates and colour', async ({ page }) => {

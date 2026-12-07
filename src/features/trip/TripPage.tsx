@@ -33,6 +33,9 @@ import { CaptureForm } from '../capture/CaptureForm'
 import { Icon } from '../../components/Icon'
 import { useCanEdit } from '../../lib/offline'
 import { SplitHandle, useSplit } from './SplitHandle'
+import { TrailFrom, useBack, type From } from './trail'
+import { useTripFlags } from '../../lib/tripGuess'
+import { ancestors } from '../../lib/countries'
 import type { CSSProperties } from 'react'
 
 const MapTab = lazy(() => import('../map/MapTab').then(m => ({ default: m.MapTab })))
@@ -143,6 +146,10 @@ function TripScreen() {
     return () => io.disconnect()
   }, [wide, !!trip, tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const flagsOf = useTripFlags(trips, stops)
+  // back goes to wherever the trip was opened from; without that, up a level. the header and the phone map share it
+  const parent = trip ? ancestors(trip.id, trips).at(-1) : undefined
+  const back = useBack(id ?? '', parent ? { to: `/trip/${parent.id}`, label: parent.name, flag: flagsOf(parent)[0] } : { to: '/', label: 'all trips' })
   if (!trip) {
     if (load.state === 'loading') return <main className="trip-wait"><Loading /></main>
     return <main className="center-screen">{load.state === 'ready' ? <EmptyState title="trip not found" /> : <LoadState load={load} />}<Link to="/" className="btn ghost">all trips</Link></main>
@@ -160,24 +167,35 @@ function TripScreen() {
       const day = reading.day ?? selected
       if (tab === 'plan' && day) n.set('day', day)
       return n
-    }))
+    // a section is a view of the trip, not a place: back leaves the trip rather than stepping through them
+    }, { replace: true }))
     const y = scrolls.current[next] ?? 0
     if (wide) main.current?.scrollTo?.(0, y); else window.scrollTo?.(0, y)
   }
-  const back = new URLSearchParams()
-  if (selected) back.set('day', selected)
-  if (params.get('pin')) back.set('pin', params.get('pin')!)
+  // a trip opened from here comes back to this section, on the day being read
+  const from: From = {
+    label: trip.name, flag: flagsOf(trip)[0] ?? null,
+    here: () => {
+      const n = new URLSearchParams(params)
+      const day = tab === 'plan' ? reading.day ?? selected : null
+      if (day) n.set('day', day)
+      n.delete('open'); n.delete('find')
+      return `/trip/${trip.id}${n.size ? `?${n}` : ''}`
+    },
+  }
   const plus = <button type="button" className="icon-btn plus-btn" aria-label="add" disabled={!canEdit} onClick={() => setMenu(true)}><Icon name="plus" /></button>
   const menuTitle = onDay ? `add to ${dayLabel(onDay)}` : 'add'
 
   return (
+    <TrailFrom value={from}>
     <DragProvider trip={trip}>
     <AutoLocate trip={trip} />
     <div className={`trip ${wide ? 'trip-wide' : 'trip-phone'} tab-is-${tab}${switching ? ' switching' : ''}`} style={{ ...tint(trip.color), ...(wide && planW != null ? { '--plan-w': `${planW}px` } : null) } as CSSProperties}>
       <section className="trip-main" ref={main}>
         {phoneMap ? (
           <div className="map-float">
-            <Link to={`/trip/${trip.id}${back.size ? `?${back}` : ''}`} className="chip-pill back-chip" aria-label={`back to ${trip.name}`}><Icon name="back" /><span>{trip.name}</span></Link>
+            {/* the map hides the header, so its back is here: the same one */}
+            <Link to={back.to} onClick={back.onClick} className="chip-pill back-chip" aria-label={`back to ${back.label}`}><Icon name="back" /><span>{back.label}</span></Link>
             <OfflineBadge inline />
             {plus}
             <TripSummary bar={false} tabs={PHONE_TABS} active={tab} onPick={pick} />
@@ -185,7 +203,7 @@ function TripScreen() {
         ) : (
           <><span ref={sentinel} className="trip-bar-sentinel" aria-hidden="true" />
           <div ref={bar} className={`trip-bar${stuck ? ' stuck' : ''}`}>
-            <TripHeader trip={trip} add={<span className="trip-actions">{tab === 'plan' && <span ref={setSearchSlot} className="search-slot" />}{plus}</span>} onEdit={() => setEditing(true)} />
+            <TripHeader trip={trip} back={back} add={<span className="trip-actions">{tab === 'plan' && <span ref={setSearchSlot} className="search-slot" />}{plus}</span>} onEdit={() => setEditing(true)} />
             {/* the sections are text tabs at the top on phones and laptops alike, like home's */}
             <TripSummary bar={false} tabs={wide ? WIDE_TABS : PHONE_TABS} active={tab} onPick={pick} />
           </div></>
@@ -205,5 +223,6 @@ function TripScreen() {
       <Sheet page open={editing} title="edit trip" onClose={() => setEditing(false)}><TripFacts trip={trip} /><TripForm trip={trip} onDone={() => setEditing(false)} onDeleted={() => { setEditing(false); navigate(trip.parent_id ? `/trip/${trip.parent_id}` : '/') }} /></Sheet>
     </div>
     </DragProvider>
+    </TrailFrom>
   )
 }

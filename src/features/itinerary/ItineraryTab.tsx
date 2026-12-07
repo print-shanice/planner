@@ -1,5 +1,6 @@
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { TripLink } from '../trip/trail'
 import { createPortal } from 'react-dom'
 import type { Stop, Trip } from '../../lib/types'
 import { useCosts, useDaysOff, useFiles, useLinks, useStops, useTrips } from '../../lib/queries'
@@ -396,7 +397,7 @@ function Day({ day, trip, today, editing, canEdit, q, hidden, current, onOpen, o
         {temp && <span className="doc-temp mono">{temp.kind === 'usual' && <><span aria-hidden="true">~</span><span className="sr-only">usually </span></>}{dayTempWords(temp)}</span>}
         {(day.date === today || side || off || busy || areas.length > 0) && <p className="doc-day-meta mono">
           {day.date === today && <span className="today-tag">today</span>}
-          {side && <Link className="side-tag" to={`/trip/${side.id}`}><span className="dot" />{side.name}</Link>}
+          {side && <TripLink className="side-tag" to={`/trip/${side.id}`}><span className="dot" />{side.name}</TripLink>}
           {off && <span className="off-tag"><span className="hol-rule" aria-hidden="true" />{off}</span>}
           {busy && <span className={`busy-tag${busy.clash ? ' clash' : ''}`}><span className="busy-rule" aria-hidden="true" />{busy.words}</span>}
           {areas.slice(0, 3).map((a) => <span key={a}>{a.toLowerCase()}</span>)}
@@ -461,10 +462,10 @@ function DirectionsLine({ stop, leg, answer }: { stop: Stop; leg?: Leg; answer: 
 // a side trip folded into one row of its parent's plan: its colour, its name and its dates; a tap opens it
 function SideRow({ row }: { row: Side }) {
   return (
-    <Link className="side-fold" to={`/trip/${row.trip.id}`} data-date={row.date}>
+    <TripLink className="side-fold" to={`/trip/${row.trip.id}`} data-date={row.date}>
       <span className="side-fold-sq" style={{ background: colourVar(row.trip.color) }} aria-hidden="true" />
       <span className="side-fold-name">{row.trip.name}</span>
       <span className="side-fold-when">{fmtRange(row.date, row.end)}</span>
-    </Link>
+    </TripLink>
   )
 }

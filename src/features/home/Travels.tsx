@@ -1,5 +1,5 @@
+import { TripLink } from '../trip/trail'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import type { Review, Stop, Trip } from '../../lib/types'
 import { fmtDay } from '../../lib/dates'
 import { aroundTheWorld, favourites, stamps, tickets, type GlobeRoute, type Route } from '../../lib/travels'
@@ -97,13 +97,13 @@ export function Travels({ trips, stops, reviews, today, globe }: Props) {
                 q.set('open', fav.stop.id)
                 const p = fav.stop.place ?? fav.stop.destination
                 return (
-                  <Link key={fav.stop.id} to={`/trip/${fav.stop.trip_id}?${q}`} className="polaroid" style={{ ...tint(fav.color), '--i': i } as CSSProperties}>
+                  <TripLink key={fav.stop.id} to={`/trip/${fav.stop.trip_id}?${q}`} className="polaroid" style={{ ...tint(fav.color), '--i': i } as CSSProperties}>
                     <span className="polaroid-photo" aria-hidden="true">{fav.code?.toLowerCase() ?? ''}</span>
                     <span className="polaroid-name">{stopTitle(fav.stop)}</span>
                     {p?.city && <span className="muted polaroid-city">{p.city.toLowerCase()}</span>}
                     <span className="polaroid-stars" role="img" aria-label={`${fav.rating} stars`}>{'★'.repeat(fav.rating)}</span>
                     {fav.back && <span className="mono-label fact">would go back</span>}
-                  </Link>
+                  </TripLink>
                 )
               })}
             </div>
