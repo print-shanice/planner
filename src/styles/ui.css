@@ -482,7 +482,9 @@ button:not(:disabled):active, a:active { filter: brightness(0.94); }
 .page-form .when-row > .pick.time { grid-column: 3; grid-row: 1; justify-self: end; }
 .page-form .when-row.time-only > .pick.time { grid-column: 2 / -1; justify-self: start; }
 .time-range { grid-column: 2 / -1; display: flex; align-items: center; gap: 10px; }
-.page-form .time-range .pick.time { min-width: 60px; min-height: 44px; }
+/* as wide as its words, so the dash sits evenly between; wider only while a time is typed */
+.page-form .time-range .pick.time { width: auto; min-width: 0; height: auto; min-height: 44px; }
+.page-form .time-range .pick.time:focus-within { min-width: 60px; }
 .page-form .time-range .pick.time input { padding: 0; border-radius: 0; background: var(--card); }
 .page-form .time-range .pick.time .pick-text { font-size: 16px; font-weight: 500; color: var(--ink); }
 .page-form .time-range .pick.time[data-empty] .pick-text { color: var(--ink-3); }
