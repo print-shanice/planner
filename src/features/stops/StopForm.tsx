@@ -1,10 +1,9 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import type { Mode, Place, Stop, StopStatus, Trip } from '../../lib/types'
-import { useCosts, useMembers, useRates, useRemove, useSave, useStops } from '../../lib/queries'
+import { useCosts, useMembers, useRates, useRemove, useSave, useStops, useTrips } from '../../lib/queries'
 import { newId } from '../../lib/id'
 import { nextPosition } from '../../lib/schedule'
 import { hasPoint } from '../../lib/walk'
-import { Fold } from '../../components/Fold'
 import { StatusWords, STOP_WORDS, NOTE_WORDS } from '../../components/StatusWords'
 import { Pick } from '../../components/Pick'
 import { Icon } from '../../components/Icon'
@@ -12,7 +11,7 @@ import { FormFooter, useSubmit } from '../../components/FormFooter'
 import { draftKey, useDraft } from '../../lib/drafts'
 import { PlaceField } from './PlaceField'
 import { NamePlace } from './NamePlace'
-import { checkCost, COST_PROBLEMS, costDraft, CostFields, costValues, PaymentChoice, type CostDraft } from './CostFields'
+import { checkCost, costDraft, CostFields, costValues, PaymentChoice, type CostDraft } from './CostFields'
 import { stopTitle } from '../plan/stopText'
 import { expenseCategory } from '../../lib/categories'
 import { CategoryPick } from './CategoryPick'
@@ -20,11 +19,12 @@ import { Button } from '../../components/Button'
 import { useCanEdit } from '../../lib/offline'
 import { flightError, flightNumber, toDraft, useFlightLookup, type Flight } from '../../lib/flight'
 import { readTime } from '../../lib/time'
-import { MODES, modeIcon, modeWord } from '../../lib/lineKind'
+import { kindChange, MODES, modeIcon, modeWord } from '../../lib/lineKind'
+import { biasFor } from '../../lib/guess'
 import { addDays, dayLabel } from '../../lib/dates'
 import { useSettle } from '../itinerary/useSettle'
 
-type Props = { stop: Stop; trip: Trip | undefined; isNew: boolean; onDone: (added?: { id: string; day: string | null }) => void }
+type Props = { stop: Stop; trip: Trip | undefined; isNew: boolean; locating?: boolean; onDone: (added?: { id: string; day: string | null }) => void }
 
 type Draft = {
   title: string; place: Place | null; day: string; time: string; end_date: string; end_time: string
@@ -89,8 +89,9 @@ function problemOf(d: Draft, kind: Stop['kind']): string | null {
   return null
 }
 
-export function StopForm({ stop, trip, isNew, onDone }: Props) {
+export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props) {
   const allStops = useStops().data ?? []
+  const trips = useTrips().data ?? []
   const members = useMembers().data ?? []
   const people = members.map((m) => m.user_id).filter((x): x is string => !!x)
   const rates = useRates().data ?? null
@@ -111,7 +112,6 @@ export function StopForm({ stop, trip, isNew, onDone }: Props) {
   )
   const { id, d, cost } = form
   const [problem, setProblem] = useState<string | null>(null)
-  const [costReveal, setCostReveal] = useState(0)
   const { run, saving, failure } = useSubmit()
   const formId = useId()
   const lookupRevision = useRef(0)
@@ -127,7 +127,7 @@ export function StopForm({ stop, trip, isNew, onDone }: Props) {
     update((v) => ({ ...v, d: { ...v.d, ...(changed && !('flight' in p) ? { flight: null } : {}), ...p } }))
   }
   const setCost = (c: CostDraft) => update((v) => ({ ...v, cost: c }))
-  const near = hasPoint(d.place) ? { lat: d.place.lat!, lng: d.place.lng! } : hasPoint(trip?.base) ? { lat: trip!.base!.lat!, lng: trip!.base!.lng! } : null
+  const near = hasPoint(d.place) ? { lat: d.place.lat!, lng: d.place.lng! } : trip ? biasFor(trip, trips, allStops, d.day || null) : null
   const kind = stop.kind
   const canEdit = useCanEdit()
   const lookup = useFlightLookup()
@@ -169,7 +169,6 @@ export function StopForm({ stop, trip, isNew, onDone }: Props) {
     if (kind === 'place' && !draft.title.trim() && draft.place) draft.title = draft.place.name
     const p = candidates?.length ? 'choose a departure first' : problemOf(draft, kind) ?? checkCost(cost)
     setProblem(p)
-    if (p && COST_PROBLEMS.includes(p)) setCostReveal((n) => n + 1)
     if (p) return
     settle()
     void run(async () => {
@@ -216,9 +215,34 @@ export function StopForm({ stop, trip, isNew, onDone }: Props) {
       ))}
     </div>
   )
+  // a line looked for from its pin+ may not be a place at all
+  const become = (k: 'journey' | 'note') => void run(async () => { await save.mutateAsync(kindChange(stop, k)); onDone() })
+  const notAPlace = locating && !isNew && kind === 'place' ? (
+    <p className="place-foot"><span className="muted">not a place?</span>
+      <button type="button" className="text-link" disabled={saving} onClick={() => become('journey')}>getting around</button>
+      <button type="button" className="text-link" disabled={saving} onClick={() => become('note')}>a note</button>
+    </p>
+  ) : null
+  // a place's or note's day, then its start and end on one row
+  const dayAndTime = (
+    <div className="when">
+      <div className="when-row"><span className="when-label">day</span>
+        <Pick type="date" label="day" value={d.day} onChange={(day) => set({ day })} around={trip?.start_date} span={trip?.start_date && trip.end_date ? [trip.start_date, trip.end_date] : null} />
+      </div>
+      <div className="when-row"><span className="when-label">time</span>
+        <span className="time-range">
+          <Pick type="time" label="start time" empty="start" value={d.time} onChange={(time) => set({ time })} />
+          <span className="muted" aria-hidden="true">–</span>
+          <Pick type="time" label="end time" empty="end" value={d.end_time} onChange={(end_time) => set({ end_time })} />
+        </span>
+      </div>
+    </div>
+  )
   const named = (label: string) => (
     <NamePlace label={label} name={d.title} place={d.place} near={near} autoFocus={isNew}
-      onName={(title) => set({ title })} onPlace={(p) => set(p ? { place: p, title: keptName(d.title, p.name), ...(!d.category && p.category ? { category: p.category } : {}) } : { place: null })} />
+      onName={(title) => set({ title })} onPlace={(p) => set(p ? { place: p, title: keptName(d.title, p.name), ...(!d.category && p.category ? { category: p.category } : {}) } : { place: null })}
+      onLocation={(p) => set({ place: p, ...(!d.category && p.category ? { category: p.category } : {}) })}
+      locating={locating} foot={notAPlace} />
   )
   const link = <label className="field"><span className="label">link</span><input type="url" inputMode="url" value={d.url} onChange={(e) => set({ url: e.target.value })} /></label>
   const notes = <label className="field"><span className="label">notes</span><textarea value={d.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
@@ -252,15 +276,12 @@ export function StopForm({ stop, trip, isNew, onDone }: Props) {
       {kind === 'place' && (<>
         {named('name')}
         <CategoryPick value={d.category} onChange={(category) => set({ category })} />
-        {when([['day', 'day', 'time']])}
+        {dayAndTime}
         {status}
         {ref}
-        <div className="folds">
-          <Fold label="booking, cost & notes" open={!!cost.amount.trim() || cost.paid || !!d.url.trim() || !!d.notes.trim() || !!d.end_time} reveal={costReveal}>
-            <Pick type="time" label="end time" value={d.end_time} onChange={v => set({ end_time: v })} />
-            {money}{link}{notes}
-          </Fold>
-        </div>
+        {link}
+        {money}
+        {notes}
       </>)}
       {kind === 'journey' && (<>
         <div className="field mode-field"><span className="label">how</span>
@@ -306,11 +327,9 @@ export function StopForm({ stop, trip, isNew, onDone }: Props) {
       {kind === 'note' && (<>
         <input className="title-input" aria-label="title" placeholder="title" value={d.title} onChange={(e) => set({ title: e.target.value })} autoFocus={isNew} />
         <textarea className="note-text" aria-label="notes" placeholder="notes" value={d.notes} onChange={(e) => set({ notes: e.target.value })} />
-        {when([['day', 'day', 'time']])}
+        {dayAndTime}
         {status}
-        <div className="folds"><Fold label="booking, cost & notes" open={!!d.url.trim() || !!d.end_time}>
-          <Pick type="time" label="end time" value={d.end_time} onChange={v => set({ end_time: v })} />{link}
-        </Fold></div>
+        {link}
       </>)}
       <FormFooter form={formId} problem={problem ?? failure} saving={saving} failed={!!failure}
         onClear={draft.dirty ? () => { clearForm(); setProblem(null); setLookNote(null) } : undefined} />

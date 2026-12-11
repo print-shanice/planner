@@ -10,7 +10,6 @@ import { TwoTapDelete } from '../../src/components/TwoTapDelete'
 import { OfflineBadge } from '../../src/components/OfflineBadge'
 import { EmptyState } from '../../src/components/EmptyState'
 import { Icon } from '../../src/components/Icon'
-import { Fold } from '../../src/components/Fold'
 
 it('pill colours follow the colour rules', () => {
   expect(render(<Pill status="idea" />).container).toBeEmptyDOMElement()
@@ -141,42 +140,6 @@ it('the sheet rises above the on-screen keyboard', () => {
   act(() => { vv.dispatchEvent(new Event('resize')) })
   expect(document.querySelector<HTMLElement>('.sheet-backdrop')!.style.getPropertyValue('--kb')).toBe('300px')
   Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true })
-})
-
-it('a fold starts closed and opens on tap', async () => {
-  render(<Fold label="booking"><label>booking ref<input /></label></Fold>)
-  const head = screen.getByRole('button', { name: 'booking' })
-  expect(head).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.getByLabelText('booking ref')).not.toBeVisible()
-  await userEvent.click(head)
-  expect(head).toHaveAttribute('aria-expanded', 'true')
-  expect(screen.getByLabelText('booking ref')).toBeVisible()
-})
-
-it('a fold opens by itself when it has something in it', () => {
-  const { rerender } = render(<Fold label="cost" open={false}><input /></Fold>)
-  const head = screen.getByRole('button', { name: 'cost' })
-  expect(head).toHaveAttribute('aria-expanded', 'false')
-  rerender(<Fold label="cost" open><input /></Fold>)
-  expect(head).toHaveAttribute('aria-expanded', 'true')
-})
-
-it('a fold closed by hand opens again when revealed', async () => {
-  const { rerender } = render(<Fold label="cost" open><input /></Fold>)
-  const head = screen.getByRole('button', { name: 'cost' })
-  await userEvent.click(head)
-  expect(head).toHaveAttribute('aria-expanded', 'false')
-  rerender(<Fold label="cost" open reveal={1}><input /></Fold>)
-  expect(head).toHaveAttribute('aria-expanded', 'true')
-})
-
-it('a fold can carry controls in its header that do not open or close it', async () => {
-  const pick = vi.fn()
-  render(<Fold label="cost" extra={<button type="button" onClick={pick}>paid</button>}><input /></Fold>)
-  await userEvent.click(screen.getByRole('button', { name: 'paid' }))
-  expect(pick).toHaveBeenCalled()
-  expect(screen.getByRole('button', { name: 'cost' })).toHaveAttribute('aria-expanded', 'false')
-  expect(screen.getByRole('button', { name: 'paid' }).closest('.fold-head')).not.toBeNull()
 })
 
 it('tint follows the trip colour', async () => {

@@ -6,7 +6,6 @@ import { currencyList } from '../../lib/rates'
 import { descendants } from '../../lib/countries'
 import { newId } from '../../lib/id'
 import type { Place, Trip } from '../../lib/types'
-import { Fold } from '../../components/Fold'
 import { Pick } from '../../components/Pick'
 import { FormFooter, useSubmit } from '../../components/FormFooter'
 import { TwoTapDelete } from '../../components/TwoTapDelete'
@@ -96,25 +95,21 @@ export function TripForm({ trip, parentId = null, onDone, onDeleted }: Props) {
           ))}
         </div>
       </div>
-      <div className="folds">
-        <Fold label="budget, notes & trip details" open={budget.trim() !== '' || !!notes.trim()}>
-          <div className="row">
-            <label className="field">
-              <span className="label">budget</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={budget} onChange={(e) => setBudget(e.target.value)} />
-            </label>
-            <FieldMenu className="currency-field" label="currency" value={currency} onPick={setCurrency} options={currencies.map((c) => ({ value: c, label: c }))} />
-          </div>
-          {trip && (
-            <FieldMenu label="part of" value={parent ?? ''} onPick={(v) => setParent(v || null)}
-              options={[{ value: '', label: 'none' }, ...parentChoices.map((t) => ({ value: t.id, label: t.name.toLowerCase(), color: t.color }))]} />
-          )}
-          <label className="field">
-            <span className="label">notes</span>
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </label>
-        </Fold>
+      <div className="row">
+        <label className="field">
+          <span className="label">budget</span>
+          <input type="number" inputMode="decimal" min="0" step="any" value={budget} onChange={(e) => setBudget(e.target.value)} />
+        </label>
+        <FieldMenu className="currency-field" label="currency" value={currency} onPick={setCurrency} options={currencies.map((c) => ({ value: c, label: c }))} />
       </div>
+      {trip && (
+        <FieldMenu label="part of" value={parent ?? ''} onPick={(v) => setParent(v || null)}
+          options={[{ value: '', label: 'none' }, ...parentChoices.map((t) => ({ value: t.id, label: t.name.toLowerCase(), color: t.color }))]} />
+      )}
+      <label className="field">
+        <span className="label">notes</span>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </label>
       {hasChildren && <p className="warn-line">move or delete its side trips first</p>}
       <FormFooter form={formId} problem={problem ?? failure} saving={saving} failed={!!failure}>
         {trip && (

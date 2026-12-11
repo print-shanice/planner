@@ -9,11 +9,11 @@ import { CardName, StopView } from './StopView'
 import { stopTitle } from '../plan/stopText'
 import { flash } from '../itinerary/flash'
 
-type Api = { openStop: (id: string, day?: string | null) => void; editStop: (id: string) => void; newStop: (kind: StopKind, tripId: string, defaults?: Partial<Stop>) => void }
+type Api = { openStop: (id: string, day?: string | null) => void; editStop: (id: string) => void; locateStop: (id: string) => void; newStop: (kind: StopKind, tripId: string, defaults?: Partial<Stop>) => void }
 const Ctx = createContext<Api | null>(null)
 export const useStopSheet = () => useContext(Ctx)
 
-type State = { n: number; mode: 'view' | 'edit'; id: string; draft?: Stop; day?: string | null } | null
+type State = { n: number; mode: 'view' | 'edit'; id: string; draft?: Stop; locating?: boolean; day?: string | null } | null
 
 export function StopSheetProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(null)
@@ -35,11 +35,13 @@ export function StopSheetProvider({ children }: { children: ReactNode }) {
 
   const openStop = useCallback((id: string, day?: string | null) => setState({ n: ++seq.current, mode: 'view', id, day }), [])
   const editStop = useCallback((id: string) => setState({ n: ++seq.current, mode: 'edit', id }), [])
+  // the form, open at saying where it is
+  const locateStop = useCallback((id: string) => setState({ n: ++seq.current, mode: 'edit', id, locating: true }), [])
   const newStop = useCallback((kind: StopKind, tripId: string, defaults?: Partial<Stop>) => {
     const draft = blankStop(kind, tripId, defaults)
     setState({ n: ++seq.current, mode: 'edit', id: draft.id, draft })
   }, [])
-  const api = useMemo(() => ({ openStop, editStop, newStop }), [openStop, editStop, newStop])
+  const api = useMemo(() => ({ openStop, editStop, locateStop, newStop }), [openStop, editStop, locateStop, newStop])
 
   const close = () => setState(null)
   const saved = state?.draft ? undefined : stops?.find((s) => s.id === state?.id)
@@ -54,10 +56,10 @@ export function StopSheetProvider({ children }: { children: ReactNode }) {
         // a place's, stay's or note's name is the card's title, typed over right there
         heading={state?.mode === 'view' && stop && stop.kind !== 'journey' ? <CardName key={stop.id} stop={stop} /> : undefined}>
         {state && stop && (state.mode === 'edit'
-          ? <StopForm key={`${state.n}-edit`} stop={stop} trip={trip} isNew={!!state.draft}
+          ? <StopForm key={`${state.n}-edit`} stop={stop} trip={trip} isNew={!!state.draft} locating={state.locating}
               // a save can land after its sheet was closed or another one opened; only touch this sheet
-              onDone={(added) => { landed(added); setState((s) => (s?.n !== state.n ? s : state.draft ? null : { ...s, mode: 'view' })) }} />
-          : <StopView key={`${state.n}-view`} stop={stop} onClose={close} onEdit={() => setState({ ...state, n: ++seq.current, mode: 'edit' })} />)}
+              onDone={(added) => { landed(added); setState((s) => (s?.n !== state.n ? s : state.draft ? null : { ...s, mode: 'view', locating: false })) }} />
+          : <StopView key={`${state.n}-view`} stop={stop} onClose={close} onEdit={(locating) => setState({ ...state, n: ++seq.current, mode: 'edit', locating })} />)}
       </Sheet>
     </Ctx.Provider>
   )

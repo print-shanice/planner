@@ -82,7 +82,6 @@ function ShowOnMap({ stop }: { stop: Stop }) {
     <button type="button" className="mark-btn" aria-label={`show ${title} on the map`} title="show on the map" onClick={() => setParams((p) => {
       const n = new URLSearchParams(p)
       n.set('pin', stop.id)
-      n.delete('find')
       // a phone's map shows a planned place on its day, and one not planned yet among the ideas
       if (!wide) {
         n.set('tab', 'map')

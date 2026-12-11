@@ -11,6 +11,8 @@ type Props = {
   around?: string | null; span?: [string, string] | null
   // days you can't travel (exams): struck through, still pickable, their name read out
   struck?: (d: string) => string | null | undefined
+  // what an empty time says
+  empty?: string
 }
 
 const WEEKDAYS = ['m', 't', 'w', 't', 'f', 's', 's']
@@ -22,14 +24,14 @@ const sixWeeks = (month: string) => {
 
 // dates open the app's calendar; times accept the same typed formats as the plan.
 // Native time inputs can silently return an empty value until AM/PM is filled in.
-export function Pick({ type, label, value, onChange, min, around, span, struck }: Props) {
+export function Pick({ type, label, value, onChange, min, around, span, struck, empty = 'time' }: Props) {
   const [open, setOpen] = useState(false)
   const opensOn = () => (value || min || around || todayISO()).slice(0, 7)
   const [month, setMonth] = useState(opensOn)
   if (type === 'time') {
     return (
       <label className="pick time" data-empty={value ? undefined : ''}>
-        <span className="pick-text" aria-hidden>{value || 'time'}</span>
+        <span className="pick-text" aria-hidden>{value || empty}</span>
         <input type="text" inputMode="decimal" autoComplete="off" aria-label={label} placeholder="HH:MM" value={value}
           aria-invalid={readTime(value) === undefined || undefined} onChange={(e) => onChange(e.target.value)}
           onBlur={(e) => { const time = readTime(e.currentTarget.value); if (time !== undefined) onChange(time ?? '') }} />

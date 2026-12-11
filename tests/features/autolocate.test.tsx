@@ -79,3 +79,10 @@ it('a line added while others are being looked up is looked up after them', asyn
   await act(async () => { answer(null) })
   await waitFor(() => expect(db.find).toHaveBeenCalledWith('louvre museum', expect.anything()))
 })
+
+it('an address kept as typed is never replaced by a guess from its name', async () => {
+  db.stops = [stop({ id: 'loft', trip_id: 'jp', title: 'canal loft', day: '2024-03-25', place: { name: '', address: 'the green door 4', lat: null, lng: null } })]
+  render(<Probe />)
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  expect(db.find).not.toHaveBeenCalled()
+})

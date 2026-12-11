@@ -13,11 +13,9 @@ import { useRefreshPlaces } from '../../lib/google/refresh'
 import { loadState } from '../../lib/load'
 import { LoadNotice } from '../../components/States'
 import { AddPlaceField } from '../plan/AddPlaceField'
-import { FindPanel } from './FindPanel'
 import { newPlaceStop } from '../../lib/stops'
 import { useDrag } from '../itinerary/drag'
 import type { Hit } from '../plan/usePlaceSearch'
-import { biasFor } from '../../lib/guess'
 import { useShownPlaces } from '../../lib/shownPlaces'
 import { useCanEdit } from '../../lib/offline'
 import { busyDays, EMPTY, mapFeatures, type Filter } from './features'
@@ -69,9 +67,6 @@ export const MapTab = memo(function MapTab({ trip, phone = false, ideas = false 
   const [params, setParams] = useSearchParams()
   const canEditMap = useCanEdit()
   const drag = useDrag()
-  // ?find=<line>: a line of the plan without a place, being looked up (from its pin+)
-  const findId = params.get('find')
-  const finding = findId && canEditMap ? stops.find((s) => s.id === findId && !hasPoint(s.place)) ?? null : null
   // a laptop carries things from the map into the plan beside it: a pin (its line), an idea, a search result
   const carry = !phone && canEditMap ? drag : null
   const grabPin = carry ? (id: string, e: { clientX: number; clientY: number }) => {
@@ -82,15 +77,6 @@ export const MapTab = memo(function MapTab({ trip, phone = false, ideas = false 
     const stop = newPlaceStop(h.place ?? { name: h.name, lat: null, lng: null, category: h.category }, trip.id)
     carry.begin({ kind: 'new', stop, label: h.name.toLowerCase(), resolve: h.place ? undefined : resolve }, e)
   } : undefined
-  function doneFinding() {
-    setParams((p) => {
-      const n = new URLSearchParams(p)
-      n.delete('find')
-      // a phone came here from the plan: it goes back there, on the same day
-      if (phone) n.delete('tab')
-      return n
-    }, { replace: true })
-  }
   // reading the itinerary, the map follows the day being read
   const reading = useReadingDay().day
   const selected = reading ?? params.get('day')
@@ -218,9 +204,7 @@ export const MapTab = memo(function MapTab({ trip, phone = false, ideas = false 
         onPick={pick} onEmpty={empty} onPoi={poi} onCenter={setView} walks={walks} selected={card?.stopId ?? null} selectionKey={card?.seq} />
       <div className="map-top">
         <div className="map-search">
-          {finding
-            ? <FindPanel key={finding.id} stop={finding} near={biasFor(trip, trips, stops, finding.day)} onDone={doneFinding} />
-            : <AddPlaceField alwaysOpen label="search" near={view ?? middleOf(data) ?? (hasPoint(trip.base) ? { lat: trip.base.lat!, lng: trip.base.lng! } : null)} onPick={(p) => setCard({ place: p, seq: ++seq.current })} onGrab={grabHit} />}
+          <AddPlaceField alwaysOpen label="search" near={view ?? middleOf(data) ?? (hasPoint(trip.base) ? { lat: trip.base.lat!, lng: trip.base.lng! } : null)} onPick={(p) => setCard({ place: p, seq: ++seq.current })} onGrab={grabHit} />
         </div>
         {phone ? (() => {
           const scopes = [{ value: 'all', label: 'whole trip' }, ...[...new Set([...days, ...(isDay ? [filter] : [])])].sort().map(d => ({ value: d, label: dayLabel(d) })), { value: 'saved', label: 'ideas' }]

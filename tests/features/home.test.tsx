@@ -140,7 +140,6 @@ it('trip form saves dates and currency', async () => {
   await userEvent.type(within(dialog).getByLabelText('name'), 'lapland')
   fireEvent.change(within(dialog).getByLabelText('starts'), { target: { value: '2027-02-07' } })
   fireEvent.change(within(dialog).getByLabelText('ends'), { target: { value: '2027-02-11' } })
-  await userEvent.click(within(dialog).getByRole('button', { name: /budget, notes/ }))
   await choose(within(dialog).getByRole('button', { name: 'currency' }), 'SGD')
   await userEvent.click(within(dialog).getByRole('button', { name: 'save' }))
   expect(db.save).toHaveBeenCalledWith(expect.objectContaining({
@@ -411,18 +410,13 @@ it('home says when trips could not load, and retries', async () => {
   expect(refetch).toHaveBeenCalled()
 })
 
-it('the trip form shows when, where and colour, and keeps budget and notes under "more"', () => {
+it('the trip form is one page: budget, currency and notes are there with no dropdown', () => {
   render(<MemoryRouter><TripForm onDone={() => {}} /></MemoryRouter>)
-  const folds = [...document.querySelectorAll('.fold-toggle')].map((x) => [x.textContent, x.getAttribute('aria-expanded')])
-  expect(folds).toEqual([['budget, notes & trip details', 'false']])
+  expect(document.querySelector('[aria-expanded="false"][aria-controls]')).toBeNull()
   expect(screen.getByLabelText('home base')).toBeVisible()
   expect(screen.getByRole('radiogroup', { name: 'colour' })).toBeVisible()
-  expect(screen.getByLabelText('notes')).not.toBeVisible()
-})
-
-it('a trip with a budget opens with "more" open', () => {
-  render(<MemoryRouter><TripForm trip={trip({ id: 't9', budget: 900 }) as Trip} onDone={() => {}} /></MemoryRouter>)
-  expect(screen.getByRole('button', { name: 'budget, notes & trip details' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByLabelText('budget')).toBeVisible()
+  expect(screen.getByLabelText('notes')).toBeVisible()
 })
 
 it('a failed trip save stays open with retry, and retry sends the same trip', async () => {

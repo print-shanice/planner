@@ -103,7 +103,7 @@ it('a time changed in the form stores the order the day now reads in', async () 
     stop({ id: 's2', trip_id: 'lap', title: 'lunch', day: '2027-02-08', time: '12:00', position: 1 }),
   ]
   const d = await openEdit()
-  fireEvent.change(within(d).getByLabelText('day time'), { target: { value: '13:00' } })
+  fireEvent.change(within(d).getByLabelText('start time'), { target: { value: '13:00' } })
   await userEvent.click(within(d).getByRole('button', { name: 'save' }))
   expect(db.save).toHaveBeenCalledWith('stops', { id: 's1', time: '13:00' })
   expect(db.save).toHaveBeenCalledWith('stops', { id: 's2', position: 0 })
@@ -140,7 +140,6 @@ it('a new stop lands at the end of its day', async () => {
 
 it('price writes one linked cost; clearing it removes the cost', async () => {
   let d = await openEdit()
-  await userEvent.click(within(d).getByRole('button', { name: 'booking, cost & notes' }))
   await userEvent.type(within(d).getByLabelText('amount'), '120')
   await userEvent.click(within(d).getByRole('button', { name: 'paid' }))
   await userEvent.click(within(d).getByRole('button', { name: 'kai' }))
@@ -351,7 +350,6 @@ it('saving a price again after it failed sends the same new cost, not a second o
 
 it('not paid saves no payer, and paid presets a payer', async () => {
   const d = await openEdit()
-  await userEvent.click(within(d).getByRole('button', { name: 'booking, cost & notes' }))
   await userEvent.type(within(d).getByLabelText('amount'), '30')
   const paid = within(d).getByRole('button', { name: 'paid' })
   expect(paid).toHaveAttribute('aria-pressed', 'false')
@@ -446,16 +444,14 @@ it('dates and times read like a calendar, and say date or time when empty', asyn
   expect(within(d).getByLabelText('depart time').closest('.pick')).toHaveTextContent('07:20')
 })
 
-it('a cost problem opens "more", where the cost is', async () => {
-  const d = await openEdit()
-  const fold = within(d).getByRole('button', { name: 'booking, cost & notes' })
-  await userEvent.click(fold)
-  await userEvent.type(within(d).getByLabelText('amount'), 'abc')
-  await userEvent.click(fold)
-  expect(fold).toHaveAttribute('aria-expanded', 'false')
-  await userEvent.click(within(d).getByRole('button', { name: 'save' }))
-  expect(within(d).getByText('check the amount')).toBeInTheDocument()
-  expect(fold).toHaveAttribute('aria-expanded', 'true')
+it.each(['place', 'note'] as const)('a %s is one page: start and end time together, and nothing folded', async (kind) => {
+  show(<Opener kind={kind} />)
+  await userEvent.click(screen.getByRole('button', { name: 'open' }))
+  const d = screen.getByRole('dialog')
+  expect(within(d).queryByRole('button', { name: /booking, cost/ })).toBeNull()
+  const start = within(d).getByLabelText('start time'), end = within(d).getByLabelText('end time')
+  expect(start.closest('.when-row')).toBe(end.closest('.when-row'))
+  for (const label of ['link', 'notes', ...(kind === 'place' ? ['amount'] : [])]) expect(within(d).getByLabelText(label)).toBeVisible()
 })
 
 it('closing a new note keeps its draft for that trip only', async () => {
@@ -556,12 +552,53 @@ it('picking a found place keeps the name you typed; a short search takes the pla
   expect(name).toHaveValue('De Pelgrim')
 })
 
-it('a stay has no separate location field: its name finds the place', async () => {
-  show(<Opener kind="stay" />)
-  await userEvent.click(screen.getByRole('button', { name: 'open' }))
-  const d = screen.getByRole('dialog')
-  expect(within(d).queryByLabelText('location')).toBeNull()
-  expect(within(d).getByLabelText('name')).toBeInTheDocument()
+describe('add location', () => {
+  const open = async (kind: 'stay' | 'place', name: string) => {
+    show(<Opener kind={kind} />)
+    await userEvent.click(screen.getByRole('button', { name: 'open' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'name' }), name)
+    await userEvent.click(screen.getByRole('button', { name: 'add location' }))
+    return screen.getByRole('searchbox', { name: 'location' })
+  }
+  const saved = () => db.save.mock.calls.find(([t]) => t === 'stops')![1]
+
+  it.each(['stay', 'place'] as const)('a %s finds its address apart from its name, which stays as typed', async (kind) => {
+    photon.search.mockResolvedValue([place({ name: 'Keizersgracht 123', city: 'amsterdam', lat: 52.37, lng: 4.88 })])
+    await userEvent.type(await open(kind, 'loft'), 'keizersgracht loft')
+    await userEvent.click(await screen.findByRole('button', { name: /Keizersgracht 123/ }, { timeout: 2000 }))
+    expect(screen.getByRole('textbox', { name: 'name' })).toHaveValue('loft')
+    expect(screen.queryByRole('button', { name: 'add location' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'save' }))
+    expect(saved()).toMatchObject({ title: 'loft', place: { name: 'Keizersgracht 123', lat: 52.37 } })
+  })
+
+  it("an address the search doesn't know is kept as typed, with no pin", async () => {
+    photon.search.mockResolvedValue([])
+    await userEvent.type(await open('stay', 'canal loft'), 'the green door 4')
+    await userEvent.click(await screen.findByRole('button', { name: 'use “the green door 4”' }, { timeout: 2000 }))
+    expect(screen.getByText('the green door 4')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'save' }))
+    expect(saved()).toMatchObject({ title: 'canal loft', place: { name: '', address: 'the green door 4', lat: null, lng: null } })
+  })
+
+  it('cleared, it can be added again', async () => {
+    photon.search.mockResolvedValue([])
+    await userEvent.type(await open('stay', 'canal loft'), 'the green door 4')
+    await userEvent.click(await screen.findByRole('button', { name: /^use/ }, { timeout: 2000 }))
+    await userEvent.click(screen.getByRole('button', { name: 'clear location' }))
+    expect(screen.getByRole('button', { name: 'add location' })).toBeInTheDocument()
+  })
+
+  function Locate() { const s = useStopSheet()!; return <button onClick={() => s.locateStop('s1')}>locate</button> }
+  it("from a line's pin the form opens searching its name, or says it isn't a place", async () => {
+    photon.search.mockResolvedValue([])
+    db.stops = [stop({ id: 's1', trip_id: 'lap', title: 'laundry', day: '2027-02-08', place: null })]
+    show(<Locate />)
+    await userEvent.click(screen.getByRole('button', { name: 'locate' }))
+    expect(screen.getByRole('searchbox', { name: 'location' })).toHaveValue('laundry')
+    await userEvent.click(screen.getByRole('button', { name: 'a note' }))
+    expect(db.save).toHaveBeenCalledWith('stops', { id: 's1', kind: 'note', place: null, mode: null })
+  })
 })
 
 it('a stay shows everything without a fold: link under the booking ref, notes last, below the cost', async () => {

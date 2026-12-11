@@ -9,6 +9,9 @@ vi.mock('../../src/lib/queries', () => ({ useSave: () => ({ mutateAsync: db.save
 vi.mock('../../src/lib/offline', () => ({ useCanEdit: () => db.online, useOnline: () => db.online }))
 vi.mock('../../src/lib/useWide', () => ({ useWide: () => db.wide }))
 
+const sheet = vi.hoisted(() => ({ locateStop: vi.fn() }))
+vi.mock('../../src/features/stops/StopSheet', () => ({ useStopSheet: () => sheet }))
+
 import { Marker } from '../../src/features/itinerary/Marker'
 
 function Where() { const l = useLocation(); return <output data-testid="loc">{l.search}</output> }
@@ -34,18 +37,10 @@ it('a numbered marker opens the map at its place on a phone', async () => {
   await vi.waitFor(() => expect(Object.fromEntries(loc())).toEqual({ tab: 'map', day: '2025-09-21', pin: 'k' }))
 })
 
-it('a place not found yet offers to find it on the map, beside the plan on a laptop', async () => {
+it('a place not found yet opens its form at add location', async () => {
   show(stop({ id: 't', title: 'trefac style koenji', day: '2025-09-21', place: null }))
-  await userEvent.click(screen.getByRole('button', { name: 'find trefac style koenji on the map' }))
-  await vi.waitFor(() => expect(loc().get('find')).toBe('t'))
-  expect(loc().get('tab')).toBe('plan')
-})
-
-it('on a phone, finding it opens the map at that day', async () => {
-  db.wide = false
-  show(stop({ id: 't', title: 'trefac', day: '2025-09-21', place: null }))
-  await userEvent.click(screen.getByRole('button', { name: 'find trefac on the map' }))
-  await vi.waitFor(() => expect(Object.fromEntries(loc())).toEqual({ tab: 'map', day: '2025-09-21', find: 't' }))
+  await userEvent.click(screen.getByRole('button', { name: 'add location of trefac style koenji' }))
+  expect(sheet.locateStop).toHaveBeenCalledWith('t')
 })
 
 it('getting around opens a menu that changes what the line is', async () => {
@@ -55,7 +50,7 @@ it('getting around opens a menu that changes what the line is', async () => {
   expect(menu).toHaveTextContent('a place')
   await userEvent.click(screen.getByRole('button', { name: /a place/ }))
   expect(db.save).toHaveBeenCalledWith({ id: 'z', kind: 'place', mode: null })
-  await vi.waitFor(() => expect(loc().get('find')).toBe('z'))
+  expect(sheet.locateStop).toHaveBeenCalledWith('z')
 })
 
 it('a note can become getting around, taking its mode from its words', async () => {
@@ -105,7 +100,7 @@ it('while its place is being looked up, the slot pulses and says so', async () =
   show(stop({ id: 'o', title: 'kyoto obuya', place: null }))
   act(() => setLocating('o', true))
   expect(screen.getByRole('status', { name: 'finding the place' })).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /find kyoto obuya/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /kyoto obuya/ })).toBeNull()
   act(() => setLocating('o', false))
-  expect(screen.getByRole('button', { name: 'find kyoto obuya on the map' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'add location of kyoto obuya' })).toBeInTheDocument()
 })

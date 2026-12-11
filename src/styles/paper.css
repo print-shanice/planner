@@ -126,9 +126,11 @@ body:has(.split-handle.dragging) .trip-map { pointer-events: none; }
 .marker-btn.numbered .seq { margin-top: 0; place-self: center; }
 .marker-btn.numbered:hover .seq, .marker-btn.numbered:focus-visible .seq { background: var(--soft); }
 .marker-btn .cat { margin-top: 0; align-self: center; }
-.marker-btn:hover, .marker-btn:focus-visible { filter: brightness(.94); }
+.marker-btn:not(.find):hover, .marker-btn:not(.find):focus-visible { filter: brightness(.94); }
 .marker-btn.find { color: var(--ink-3); }
-.itin-line:hover .marker-btn.find, .marker-btn.find:focus-visible { color: var(--ink); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+/* only the pin, never a box round it; the keyboard's ring hugs the pin */
+.marker-btn.find:hover, .marker-btn.find:focus-visible { color: var(--ink); }
+.marker-btn.find:focus-visible { outline-offset: -10px; }
 .marker-finding { align-self: start; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 7px; }
 .marker-plus { position: absolute; top: 9px; right: 9px; font: 600 12px/1 var(--f-mono); }
 .marker-menu { position: absolute; z-index: 20; top: 40px; left: -6px; display: grid; min-width: 220px; padding: 6px; border-radius: 10px; background: var(--card); box-shadow: var(--float); }

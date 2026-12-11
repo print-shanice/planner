@@ -39,7 +39,7 @@ function costLine(c: Cost, members: Member[]) {
   return parts.join(' · ')
 }
 
-type Props = { stop: Stop; onEdit: () => void; onClose: () => void }
+type Props = { stop: Stop; onEdit: (locating?: boolean) => void; onClose: () => void }
 
 // words written straight on the card, saved when you leave them (enter too, for one line)
 function TextField({ label, value, onSave, disabled, multi, mono }: { label: string; value: string; onSave: (v: string) => void; disabled?: boolean; multi?: boolean; mono?: boolean }) {
@@ -178,17 +178,17 @@ export function StopView({ stop, onEdit, onClose }: Props) {
           <Row label={flight ? 'flight' : 'name'}>
             <span className="card-line">
               <TextField label={flight ? 'flight number' : 'name'} value={stop.title} disabled={!canEdit} mono={flight} onSave={(title) => put({ title })} />
-              {flight && canEdit && <button type="button" className="card-link" onClick={onEdit}>look up</button>}
+              {flight && canEdit && <button type="button" className="card-link" onClick={() => onEdit()}>look up</button>}
               {flight && <FlightCheck stop={stop} />}
             </span>
           </Row>
         )}
-        {stop.kind === 'place' && <Row label="kind"><button type="button" className="card-plain" disabled={!canEdit} onClick={onEdit}>{stop.category ?? 'place'}</button></Row>}
+        {stop.kind === 'place' && <Row label="kind"><button type="button" className="card-plain" disabled={!canEdit} onClick={() => onEdit()}>{stop.category ?? 'place'}</button></Row>}
         {(stop.kind === 'place' || stop.kind === 'stay' || !spot) && stop.kind !== 'note' && (
           <Row label="where">
             {address && stop.kind !== 'journey'
               ? <span className="card-line"><span className="copy-text">{address}</span><Copy text={address} label="copy address" /></span>
-              : canEdit ? <button type="button" className="card-link" onClick={onEdit}>add a location</button> : <span className="muted">—</span>}
+              : canEdit ? <button type="button" className="card-link" onClick={() => onEdit(stop.kind !== 'journey')}>add a location</button> : <span className="muted">—</span>}
           </Row>
         )}
         <Row label="status">
@@ -264,7 +264,7 @@ export function StopView({ stop, onEdit, onClose }: Props) {
         <span className="spacer" />
         {saving === 'saving' && <Pending label="saving" />}
         {saving === 'saved' && <span className="mono muted card-saved" role="status"><Icon name="check" size={15} />saved</span>}
-        <button type="button" className="card-link" disabled={!canEdit} onClick={onEdit}>edit</button>
+        <button type="button" className="card-link" disabled={!canEdit} onClick={() => onEdit()}>edit</button>
       </div>
     </div>
   )

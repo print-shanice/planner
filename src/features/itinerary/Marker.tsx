@@ -9,7 +9,7 @@ import { useCanEdit } from '../../lib/offline'
 import { kindChange } from '../../lib/lineKind'
 import { hasPoint } from '../../lib/walk'
 import { Icon } from '../../components/Icon'
-import { useStartFind } from '../trip/find'
+import { useStopSheet } from '../stops/StopSheet'
 import { useLocating } from '../../lib/locating'
 import { Chip, Seq } from './ItinLine'
 
@@ -23,7 +23,7 @@ export function Marker({ stop: s, kind, seq }: { stop: Stop; kind: DayEntry['kin
   const [, setParams] = useSearchParams()
   const wide = useWide()
   const reading = useReadingDay()
-  const find = useStartFind()
+  const sheet = useStopSheet()
   const save = useSave('stops')
   const [open, setOpen] = useState(false)
   const looking = useLocating(s.id)
@@ -44,7 +44,7 @@ export function Marker({ stop: s, kind, seq }: { stop: Stop; kind: DayEntry['kin
       setParams((p) => {
         const n = new URLSearchParams(p)
         n.set('pin', s.id)
-        n.delete('find'); n.delete('map')
+        n.delete('map')
         if (s.day) n.set('day', s.day)
         if (!wide) n.set('tab', 'map')
         return n
@@ -58,7 +58,7 @@ export function Marker({ stop: s, kind, seq }: { stop: Stop; kind: DayEntry['kin
     // being looked up in the background right now
     if (looking) return <span className="marker-finding" role="status" aria-label="finding the place"><span className="pending-dot pulse" aria-hidden="true" /></span>
     return (
-      <button type="button" className="marker-btn find" aria-label={`find ${title} on the map`} title="find on the map" onClick={() => find(s)}>
+      <button type="button" className="marker-btn find" aria-label={`add location of ${title}`} title="add location" onClick={() => sheet?.locateStop(s.id)}>
         <Icon name="pin" size={16} /><span className="marker-plus" aria-hidden="true">+</span>
       </button>
     )
@@ -69,7 +69,7 @@ export function Marker({ stop: s, kind, seq }: { stop: Stop; kind: DayEntry['kin
     setOpen(false)
     if (k === s.kind) return
     save.mutate(kindChange(s, k))
-    if (k === 'place') find(s)
+    if (k === 'place') sheet?.locateStop(s.id)
   }
 
   return (

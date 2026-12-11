@@ -179,7 +179,7 @@ function TripScreen() {
       const n = new URLSearchParams(params)
       const day = tab === 'plan' ? reading.day ?? selected : null
       if (day) n.set('day', day)
-      n.delete('open'); n.delete('find')
+      n.delete('open')
       return `/trip/${trip.id}${n.size ? `?${n}` : ''}`
     },
   }
