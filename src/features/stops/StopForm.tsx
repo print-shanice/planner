@@ -13,7 +13,8 @@ import { PlaceField } from './PlaceField'
 import { NamePlace } from './NamePlace'
 import { checkCost, costDraft, CostFields, costValues, PaymentChoice, type CostDraft } from './CostFields'
 import { stopTitle } from '../plan/stopText'
-import { expenseCategory } from '../../lib/categories'
+import { asCategory, expenseCategory } from '../../lib/categories'
+import { FilesSection, ticketProblem, uploadTicket } from './FilesSection'
 import { CategoryPick } from './CategoryPick'
 import { Button } from '../../components/Button'
 import { useCanEdit } from '../../lib/offline'
@@ -56,7 +57,8 @@ function toRow(d: Draft, kind: Stop['kind']): Partial<Stop> {
     title: d.title.trim(), day: d.day || null, time: readTime(d.time) ?? null, status: d.status,
     ref: d.ref.trim(), url: d.url.trim(), notes: d.notes,
   }
-  if (kind === 'place') return { ...base, place: bare(d.place), category: d.category || null, end_time }
+  // a show or a match has a seat, like a train
+  if (kind === 'place') return { ...base, place: bare(d.place), category: d.category || null, end_time, ...(asCategory(d.category) === 'live' ? { seat: (d.seat ?? '').trim() } : {}) }
   if (kind === 'stay') return { ...base, place: bare(d.place), end_date: d.end_date || null, end_time }
   if (kind === 'journey') {
     const flight = d.mode === 'flight' && d.flight && flightNumber(d.title) === flightNumber(d.flight.number) && d.day === d.flight.dep.scheduled.slice(0, 10) ? d.flight : null
@@ -99,6 +101,7 @@ export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props)
   const settleDay = useSettle()
   const saveCost = useSave('costs')
   const removeCost = useRemove('costs')
+  const saveFile = useSave('files')
   const costs = useCosts().data
   // seeded once when the sheet opens; a realtime refresh never overwrites what is being typed
   const [linked] = useState(() => costs?.find((c) => c.stop_id === stop.id))
@@ -117,6 +120,11 @@ export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props)
   const lookupRevision = useRef(0)
   const [candidates, setCandidates] = useState<Flight[] | null>(null)
   const [lookNote, setLookNote] = useState<string | null>(null)
+  // tickets picked here go up once the stop is saved, so a new one can have them too
+  const [pending, setPending] = useState<File[]>([])
+  const [fileNote, setFileNote] = useState<string | null>(null)
+  const picker = useRef<HTMLInputElement>(null)
+  const filesRef = useRef<{ open: () => void }>(null)
   const set = (p: Partial<Draft>) => {
     const changed = (['title', 'day', 'mode'] as const).some((k) => k in p && p[k] !== d[k])
     if (changed) {
@@ -129,6 +137,7 @@ export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props)
   const setCost = (c: CostDraft) => update((v) => ({ ...v, cost: c }))
   const near = hasPoint(d.place) ? { lat: d.place.lat!, lng: d.place.lng! } : trip ? biasFor(trip, trips, allStops, d.day || null) : null
   const kind = stop.kind
+  const ticketed = kind === 'place' && ['sight', 'live'].includes(asCategory(d.category) ?? '')
   const canEdit = useCanEdit()
   const lookup = useFlightLookup()
   const typedNumber = flightNumber(d.title)
@@ -199,6 +208,12 @@ export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props)
       } else if (linked) {
         await removeCost.mutateAsync(linked.id)
       }
+      if (ticketed) {
+        for (const f of pending) {
+          await uploadTicket({ id, trip_id: stop.trip_id }, f, saveFile.mutateAsync)
+          setPending((p) => p.filter((x) => x !== f))
+        }
+      }
       onDone(isNew ? { id, day } : undefined)
     })
   }
@@ -247,6 +262,30 @@ export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props)
   const link = <label className="field"><span className="label">link</span><input type="url" inputMode="url" value={d.url} onChange={(e) => set({ url: e.target.value })} /></label>
   const notes = <label className="field"><span className="label">notes</span><textarea value={d.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
   const booked = d.status === 'booked'
+  const seat = <label className="field"><span className="label">seat</span><input value={d.seat ?? ''} autoCapitalize="characters" autoComplete="off" onChange={(e) => set({ seat: e.target.value })} /></label>
+  function pick(list: FileList | null) {
+    const files = Array.from(list ?? [])
+    const wrong = files.map(ticketProblem).find(Boolean) ?? null
+    setFileNote(wrong)
+    setPending((p) => [...p, ...files.filter((f) => !ticketProblem(f))])
+  }
+  // what's attached already, what's picked to go up on save, then "attach a ticket"
+  const tickets = ticketed ? (
+    <div className="field tickets-field"><span className="label">tickets</span><div className="tickets-list">
+      {!isNew && <FilesSection stop={stop} canEdit={canEdit} pickerRef={filesRef} />}
+      {pending.length > 0 && <section className="files" aria-label="tickets to attach">
+        {pending.map((f, i) => (
+          <div key={`${i}-${f.name}`} className="file-row">
+            <Icon name="file" size={18} /><span className="file-name">{f.name}</span>
+            <button type="button" className="icon-btn" aria-label={`remove ${f.name}`} onClick={() => setPending((p) => p.filter((x) => x !== f))}><Icon name="trash" size={18} /></button>
+          </div>
+        ))}
+      </section>}
+      <input ref={picker} type="file" accept="image/*,application/pdf" multiple hidden aria-label="choose tickets" onChange={(e) => { pick(e.target.files); e.target.value = '' }} />
+      {fileNote && <p className="warn-line">{fileNote}</p>}
+      <button type="button" className="add-location" onClick={() => picker.current?.click()}><Icon name="plus" size={16} /><span>attach a ticket</span></button>
+    </div></div>
+  ) : null
   const ref = booked || !!d.ref.trim()
     ? <label className="field"><span className="label">booking ref</span><input value={d.ref} autoCapitalize="characters" onChange={(e) => set({ ref: e.target.value })} /></label>
     : null
@@ -278,7 +317,9 @@ export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props)
         <CategoryPick value={d.category} onChange={(category) => set({ category })} />
         {dayAndTime}
         {status}
+        {asCategory(d.category) === 'live' && seat}
         {ref}
+        {tickets}
         {link}
         {money}
         {notes}
@@ -318,7 +359,7 @@ export function StopForm({ stop, trip, isNew, locating = false, onDone }: Props)
         {when([['depart', d.mode === 'flight' ? null : 'day', 'time'], ['arrive', 'end_date', 'end_time']])}
         {status}
         {d.mode !== 'flight' && <label className="field"><span className="label">carrier / number</span><input value={d.title} onChange={(e) => set({ title: e.target.value })} /></label>}
-        <label className="field"><span className="label">seat</span><input value={d.seat ?? ''} autoCapitalize="characters" autoComplete="off" onChange={(e) => set({ seat: e.target.value })} /></label>
+        {seat}
         {ref}
         {link}
         {money}

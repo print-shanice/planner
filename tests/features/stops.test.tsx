@@ -1236,3 +1236,67 @@ it("a train keeps its seat, and getting in before it left means the next day", a
   const row = db.save.mock.calls.find(([t]) => t === 'stops')![1]
   expect(row).toMatchObject({ id: 'tr', seat: 'car 7 12a', end_time: '07:30', end_date: '2027-02-09' })
 })
+
+describe('live and sights', () => {
+  const edit = async (over: Record<string, unknown>) => {
+    db.stops = [stop({ id: 'gig', trip_id: 'lap', title: 'aurora concert', day: '2027-02-08', place: place({ name: 'Lappia hall' }), ...over })]
+    show(<Opener id="gig" />)
+    await userEvent.click(screen.getByRole('button', { name: 'open' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'edit' }))
+    return within(screen.getByRole('dialog'))
+  }
+
+  it('live is a kind of place, with a seat on its form and its card', async () => {
+    const d = await edit({ category: 'live' })
+    expect(d.getByRole('button', { name: 'live' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.type(d.getByLabelText('seat'), 'block 112 row f')
+    await userEvent.click(d.getByRole('button', { name: 'save' }))
+    expect(db.save).toHaveBeenCalledWith('stops', expect.objectContaining({ id: 'gig', seat: 'block 112 row f' }))
+  })
+
+  it('a live card shows its seat; a museum has none', async () => {
+    db.stops = [stop({ id: 'gig', trip_id: 'lap', title: 'aurora concert', category: 'live', seat: 'B 14' })]
+    show(<Opener id="gig" />)
+    await userEvent.click(screen.getByRole('button', { name: 'open' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('seat')).toHaveValue('B 14')
+    cleanup()
+    db.stops = [stop({ id: 'm', trip_id: 'lap', title: 'arktikum', category: 'museum' })]
+    show(<Opener id="m" />)
+    await userEvent.click(screen.getByRole('button', { name: 'open' }))
+    expect(within(screen.getByRole('dialog')).queryByLabelText('seat')).toBeNull()
+  })
+
+  it('a sight has no seat, and a cafe neither seat nor tickets on its form', async () => {
+    const d = await edit({ category: 'sight' })
+    expect(d.queryByLabelText('seat')).toBeNull()
+    expect(d.getByRole('button', { name: 'attach a ticket' })).toBeInTheDocument()
+    await userEvent.click(d.getByRole('button', { name: 'cafe' }))
+    expect(d.queryByRole('button', { name: 'attach a ticket' })).toBeNull()
+  })
+
+  it('a ticket picked on a new show goes up once the show is saved', async () => {
+    const { supabase } = await import('../../src/lib/supabase') as any
+    const upload = vi.fn(async () => { db.calls.push('upload'); return { error: null } })
+    supabase.storage.from = () => ({ remove: db.storageRemove, upload })
+    show(<Opener kind="place" />)
+    await userEvent.click(screen.getByRole('button', { name: 'open' }))
+    const d = within(screen.getByRole('dialog'))
+    await userEvent.type(d.getByLabelText('name'), 'hamilton')
+    await userEvent.click(d.getByRole('button', { name: 'live' }))
+    await userEvent.upload(d.getByLabelText('choose tickets'), new File(['x'], 'e-ticket.pdf', { type: 'application/pdf' }))
+    expect(d.getByText('e-ticket.pdf')).toBeInTheDocument()
+    expect(upload).not.toHaveBeenCalled()
+    await userEvent.click(d.getByRole('button', { name: 'save' }))
+    await vi.waitFor(() => expect(db.save).toHaveBeenCalledWith('files', expect.objectContaining({ stop_id: 'new-id', name: 'e-ticket.pdf', mime: 'application/pdf' })))
+    expect(db.calls.indexOf('save:stops')).toBeLessThan(db.calls.indexOf('upload'))
+  })
+
+  it('a picked ticket can be taken off before saving, and a wrong file says so', async () => {
+    const d = await edit({ category: 'sight' })
+    await userEvent.upload(d.getByLabelText('choose tickets'), new File(['x'], 'pass.png', { type: 'image/png' }))
+    await userEvent.click(d.getByRole('button', { name: 'remove pass.png' }))
+    expect(d.queryByText('pass.png')).toBeNull()
+    fireEvent.change(d.getByLabelText('choose tickets'), { target: { files: [new File(['x'], 'notes.txt', { type: 'text/plain' })] } })
+    expect(d.getByText('only pdfs and photos')).toBeInTheDocument()
+  })
+})

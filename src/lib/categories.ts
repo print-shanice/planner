@@ -1,13 +1,13 @@
 import type { Stop } from './types'
 
 // what kind of place something is, apart from whether it's booked, what it cost or when it happens
-export const CATEGORIES = ['cafe', 'restaurant', 'bar', 'bakery', 'museum', 'sight', 'park', 'shopping', 'stay', 'transport'] as const
+export const CATEGORIES = ['cafe', 'restaurant', 'bar', 'bakery', 'museum', 'sight', 'live', 'park', 'shopping', 'stay', 'transport'] as const
 export type Category = (typeof CATEGORIES)[number]
 // what a stop reads as: a category, a plain place when nobody knows, or a note
 export type Kindish = Category | 'place' | 'note'
 
 const ICON: Record<Kindish, string> = {
-  cafe: 'cafe', restaurant: 'restaurant', bar: 'bar', bakery: 'bakery', museum: 'museum', sight: 'sight',
+  cafe: 'cafe', restaurant: 'restaurant', bar: 'bar', bakery: 'bakery', museum: 'museum', sight: 'sight', live: 'live',
   park: 'park', shopping: 'shopping', stay: 'bed', transport: 'train', place: 'pin', note: 'note',
 }
 
@@ -16,6 +16,8 @@ const ALIAS: Record<string, Category> = {
   coffee: 'cafe', 'coffee shop': 'cafe', café: 'cafe', food: 'restaurant', lunch: 'restaurant', dinner: 'restaurant',
   pub: 'bar', drinks: 'bar', nightlife: 'bar', club: 'bar', gallery: 'museum', attraction: 'sight', landmark: 'sight',
   viewpoint: 'sight', garden: 'park', nature: 'park', beach: 'park', shop: 'shopping', market: 'shopping',
+  concert: 'live', gig: 'live', show: 'live', theatre: 'live', theater: 'live', play: 'live', musical: 'live', comedy: 'live',
+  stadium: 'live', sports: 'live', sport: 'live', match: 'live', game: 'live', event: 'live',
   hotel: 'stay', hostel: 'stay', lodging: 'stay', station: 'transport', airport: 'transport',
 }
 
@@ -47,7 +49,8 @@ const GOOGLE: [Category, string[]][] = [
   ['park', ['park', 'national_park', 'garden', 'botanical_garden', 'beach', 'hiking_area', 'zoo']],
   ['restaurant', ['restaurant', 'meal_takeaway', 'food_court', 'brunch_restaurant', 'ice_cream_shop']],
   ['shopping', ['shopping_mall', 'clothing_store', 'book_store', 'department_store', 'market', 'store', 'gift_shop', 'supermarket']],
-  ['sight', ['tourist_attraction', 'historical_landmark', 'monument', 'church', 'place_of_worship', 'castle', 'observation_deck', 'amusement_park', 'aquarium', 'performing_arts_theater']],
+  ['live', ['performing_arts_theater', 'concert_hall', 'opera_house', 'live_music_venue', 'amphitheatre', 'stadium', 'arena', 'comedy_club', 'event_venue']],
+  ['sight', ['tourist_attraction', 'historical_landmark', 'monument', 'church', 'place_of_worship', 'castle', 'observation_deck', 'amusement_park', 'aquarium']],
 ]
 
 export function fromGoogleTypes(types: readonly string[] | null | undefined): Category | null {
@@ -69,9 +72,10 @@ export function fromOsm(key: string | null | undefined, value: string | null | u
   if (k === 'tourism' && ['museum', 'gallery'].includes(v)) return 'museum'
   if (k === 'leisure' && ['park', 'garden', 'nature_reserve', 'beach_resort'].includes(v)) return 'park'
   if (k === 'natural' && v === 'beach') return 'park'
+  if ((k === 'amenity' && ['theatre', 'concert_hall', 'music_venue', 'events_venue'].includes(v)) || (k === 'leisure' && v === 'stadium')) return 'live'
   if (k === 'shop' || (k === 'amenity' && v === 'marketplace')) return 'shopping'
   if (k === 'tourism' && ['attraction', 'viewpoint', 'artwork', 'theme_park', 'zoo', 'aquarium'].includes(v)) return 'sight'
-  if (k === 'historic' || (k === 'amenity' && ['place_of_worship', 'theatre'].includes(v))) return 'sight'
+  if (k === 'historic' || (k === 'amenity' && v === 'place_of_worship')) return 'sight'
   return null
 }
 

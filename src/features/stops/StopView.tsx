@@ -21,7 +21,7 @@ import { Sheet } from '../../components/Sheet'
 import { CaptureForm } from '../capture/CaptureForm'
 import { CostForm } from '../money/CostForm'
 import { PlaceDetails } from './PlaceDetails'
-import { expenseCategory } from '../../lib/categories'
+import { asCategory, expenseCategory } from '../../lib/categories'
 import { SiteIcon } from '../saved/LinkCard'
 import { useSettle } from '../itinerary/useSettle'
 import { CardTimes } from './CardTimes'
@@ -202,7 +202,7 @@ export function StopView({ stop, onEdit, onClose }: Props) {
             </span>
           </Row>
         )}
-        {stop.kind === 'journey' && (
+        {(stop.kind === 'journey' || (stop.kind === 'place' && asCategory(stop.category) === 'live')) && (
           <Row label="seat"><TextField label="seat" value={stop.seat ?? ''} disabled={!canEdit} mono onSave={(seat) => put({ seat })} /></Row>
         )}
         {safeUrl(stop.url) && <Row label="link"><a className="card-link" href={safeUrl(stop.url)!} target="_blank" rel="noopener noreferrer">{hostOf(stop.url)}</a></Row>}

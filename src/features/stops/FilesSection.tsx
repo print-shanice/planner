@@ -14,6 +14,23 @@ export function filesOf(files: FileRow[] | undefined, stopId: string) {
   return (files ?? []).filter((f) => f.stop_id === stopId)
 }
 
+// what's wrong with a file as a ticket, before anything is sent
+export function ticketProblem(file: File): string | null {
+  if (file.size > MAX) return 'files must be under 20 mb'
+  if (uploadType(file) === 'application/octet-stream') return 'only pdfs and photos'
+  return null
+}
+
+// one ticket into storage, then its row on the stop; throws when either fails
+export async function uploadTicket(stop: Pick<Stop, 'id' | 'trip_id'>, file: File, save: (row: Partial<FileRow>) => Promise<unknown>) {
+  const type = uploadType(file)
+  const safe = file.name.replace(/[^\w.-]+/g, '-').slice(-80)
+  const path = `${stop.trip_id}/${stop.id}/${newId()}-${safe}`
+  const { error } = await supabase.storage.from('files').upload(path, file, { contentType: type })
+  if (error) throw error
+  await save({ stop_id: stop.id, path, name: file.name, mime: type })
+}
+
 // the card's "attach a ticket" opens the picker through pickerRef: there's no add button here
 export function FilesSection({ stop, canEdit, pickerRef }: { stop: Stop; canEdit: boolean; pickerRef: Ref<{ open: () => void }> }) {
   const input = useRef<HTMLInputElement>(null)
@@ -45,14 +62,9 @@ export function FilesSection({ stop, canEdit, pickerRef }: { stop: Stop; canEdit
     setBusy(true)
     try {
       for (const file of Array.from(list)) {
-        if (file.size > MAX) { setProblem('files must be under 20 mb'); continue }
-        const type = uploadType(file)
-        if (type === 'application/octet-stream') { setProblem('only pdfs and photos'); continue }
-        const safe = file.name.replace(/[^\w.-]+/g, '-').slice(-80)
-        const path = `${stop.trip_id}/${stop.id}/${newId()}-${safe}`
-        const { error } = await supabase.storage.from('files').upload(path, file, { contentType: type })
-        if (error) throw error
-        await save.mutateAsync({ stop_id: stop.id, path, name: file.name, mime: type })
+        const wrong = ticketProblem(file)
+        if (wrong) { setProblem(wrong); continue }
+        await uploadTicket(stop, file, save.mutateAsync)
       }
     } catch {
       setProblem("couldn't upload, try again")

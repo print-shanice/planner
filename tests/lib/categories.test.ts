@@ -20,6 +20,7 @@ describe('place categories', () => {
     expect(categoryOf(stop({ category: 'coffee' }))).toBe('cafe')
     expect(categoryOf(stop({ category: 'Museum' }))).toBe('museum')
     expect(categoryOf(stop({ category: 'something odd' }))).toBe('place')
+    expect(categoryOf(stop({ category: 'concert' }))).toBe('live')
     expect(categoryOf(stop({ category: null }))).toBe('place')
   })
 
@@ -33,6 +34,8 @@ describe('place categories', () => {
     expect(fromGoogleTypes(['clothing_store', 'store'])).toBe('shopping')
     expect(fromGoogleTypes(['train_station', 'transit_station'])).toBe('transport')
     expect(fromGoogleTypes(['park'])).toBe('park')
+    expect(fromGoogleTypes(['performing_arts_theater', 'tourist_attraction'])).toBe('live')
+    expect(fromGoogleTypes(['stadium', 'point_of_interest'])).toBe('live')
     expect(fromGoogleTypes(['route'])).toBeNull()
     expect(fromGoogleTypes(undefined)).toBeNull()
   })
@@ -46,6 +49,8 @@ describe('place categories', () => {
     expect(fromOsm('shop', 'clothes')).toBe('shopping')
     expect(fromOsm('leisure', 'park')).toBe('park')
     expect(fromOsm('railway', 'station')).toBe('transport')
+    expect(fromOsm('amenity', 'theatre')).toBe('live')
+    expect(fromOsm('leisure', 'stadium')).toBe('live')
     expect(fromOsm('highway', 'residential')).toBeNull()
   })
 })
@@ -55,6 +60,7 @@ describe('a place category is not an expense category', () => {
   it('suggests the expense bucket for a new price, never copying the place word', () => {
     expect(expenseCategory(stop({ category: 'cafe' }))).toBe('food')
     expect(expenseCategory(stop({ category: 'museum' }))).toBe('activities')
+    expect(expenseCategory(stop({ category: 'live' }))).toBe('activities')
     expect(expenseCategory(stop({ category: 'shopping' }))).toBe('shopping')
     expect(expenseCategory(stop({ kind: 'stay' }))).toBe('stays')
     expect(expenseCategory(stop({ kind: 'journey' }))).toBe('transport')

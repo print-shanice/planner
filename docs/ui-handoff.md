@@ -483,3 +483,9 @@ Picked: **1b, 2b** (built 14 nov 2026, not yet pushed)
 - A name still searches for its place. "add location" under it searches an address on its own and never changes the name.
 - An address the search doesn't know can be kept as typed, with no pin; it's never replaced by a guess from the name.
 - A line's pin+ opens its form at "add location" (it used to open a search on the map). It's only the pin: no square round it.
+
+### Live, seats and tickets (decided 12 dec 2026)
+
+- "live" is a kind of place, next to sight: concerts, plays, musicals, comedy, sports matches. Its icon is a ticket. Theatres, concert halls, stadiums and arenas found by search land in it (theatres used to be sights).
+- A live place has a seat, on its form and its card, like a train or flight. Nothing else that's a place has one.
+- A sight or a live place can attach tickets from its form ("attach a ticket" under its booking ref), as well as from its card. On a new one, the picked tickets go up once it's saved; until then they can be taken off.

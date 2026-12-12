@@ -508,3 +508,7 @@ button:not(:disabled):active, a:active { filter: brightness(0.94); }
 .page-form .split-for > .label { font-family: var(--f-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .page-form .split-for > :not(.label):not(.segmented) { grid-column: 1 / -1; }
 @media (max-width: 480px) { .page-form .split-for { grid-template-columns: 92px minmax(0, 1fr); } }
+/* a form's tickets: what's attached and what will go up on save, as plain rows, then "attach a ticket" */
+.tickets-list { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.tickets-list .files { width: 100%; }
+.tickets-list .file-row { padding: 0; background: none; }
